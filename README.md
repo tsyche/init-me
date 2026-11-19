@@ -15,13 +15,14 @@ bash <(curl -fsSL https://raw.githubusercontent.com/tsyche/init-me/main/init.sh 
 ```
 
 Tries GitHub first, falls back to the GitLab mirror if that fetch fails —
-same script either way, kept in sync manually for now.
+same script either way. A GitHub Actions workflow mirrors `main` and tags to
+GitLab on every push (plus a daily safety net).
 
 You'll be prompted for:
 1. What kind of machine this is — personal, employer-owned, or a
    family/other person's machine you're setting up for someone else, not
    your own daily use (changes the credential mechanism and what gets
-   installed below, see `init.sh` for details)
+   installed below, see [`init.sh`](init.sh) for details)
 2. Homebrew install (sudo password, macOS only first time)
 3. Personal machines: `gh auth login` (opens browser — log in and approve).
    Employer-owned and family/other-person machines: a GitHub Personal Access
@@ -67,7 +68,7 @@ system-level, it survives anything set or unset at `--global` scope.
 | `configgy-smalls` | `~/Repos/configgy-smalls` | GUI app preferences (iTerm2, etc.) |
 | `scriptorium` | `~/Repos/scriptorium` | Personal scripts |
 
-After cloning, hands off to `setup-all.sh` (syncs the repos, sets up `~/Scripts`
+After cloning, hands off to [`setup-all.sh`](setup-all.sh) (syncs the repos, sets up `~/Scripts`
 and `~/.agents/skills` symlinks, purges the GitHub credential once nothing needs
 it anymore), which in turn runs `dotfile-matrix/bootstrap.sh` for everything else
 (packages, SSH key generation, runtimes, etc.). `setup-all.sh` is also its own
@@ -80,10 +81,10 @@ Employer-owned and family/other-person machines don't get the full set above —
 | Machine type | `agentrc` | `configgy-smalls` | `scriptorium` |
 |---|---|---|---|
 | Personal | Full `$HOME` worktree | Full clone | Full clone |
-| Employer-owned | Skipped — Claude Code itself isn't installed there either | Full clone | Full clone |
+| Employer-owned | Skipped — Claude Code itself isn't installed there either | Shallow clone (depth 1) | Shallow clone (depth 1) |
 | Family/other-person | Optional — skills/scripts copied only (no git history, no memory/plans), prompted at setup | Skipped | Skipped |
 
-Family/other-person machines also install family-relevant tools (Syncthing, a personal VPN client, Cryptomator, Steam, SimpleX, etc.) by default rather than excluding them — the opposite default from employer-owned machines. Two more prompts on macOS ask whether to also install other dev tools (devin-desktop, Antigravity, Beekeeper Studio, Bruno, Charles, UTM) and AI coding tools (Claude Code, Claude desktop, Codex, Grok Build); declining either just adds them to `~/.install-exclude.local`, editable anytime.
+Family/other-person machines also install family-relevant tools (Syncthing, a personal VPN client, Cryptomator, Steam, SimpleX, etc.) by default rather than excluding them — the opposite default from employer-owned machines. Two more prompts on macOS ask whether to also install other dev tools (devin-desktop, Antigravity, Beekeeper Studio, Bruno, Charles, UTM) and AI coding tools (Claude Code, Codex, Grok Build, OpenCode); declining either just adds them to `~/.install-exclude.local`, editable anytime.
 
 ## Migrating a legacy personal machine
 
@@ -91,11 +92,11 @@ Do not pull `agentrc` while its Git metadata still lives at
 `~/.claude/.git`: the migrated repository uses `$HOME` as its worktree, so a
 pull through the old `~/.claude` worktree can place files under the wrong
 paths. Close all agent sessions, update the normal `init-me` checkout, and
-preserve the old metadata before installing:
+preserve the old metadata before installing. Two cases:
 
-If `.agentrc`, `.claude`, or `.codex` already appears *inside* `~/.claude`, a
-migrated tree was pulled through the wrong worktree root. The installer detects
-that state and stops. Preserve and quarantine the five misplaced tracked paths
+If `~/.claude/.agentrc/AGENTS.md` already exists, a migrated tree was pulled
+through the wrong worktree root. The installer detects that state and stops.
+Preserve and quarantine the five misplaced tracked paths
 before installing; this leaves real live configuration and runtime state under
 `~/.claude` untouched:
 
