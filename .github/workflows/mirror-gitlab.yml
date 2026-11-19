@@ -6,8 +6,8 @@ on:
   push:
     branches: [main]
     tags: ['*']
-  schedule:
-    - cron: '23 6 * * *' # safety net
+  # No schedule: GitHub disables cron triggers after 60 days without commits,
+  # and a one-way mirror has nothing to sync while the repo is idle anyway.
   workflow_dispatch:
 
 # Serialize mirrors; never cancel one mid-push.

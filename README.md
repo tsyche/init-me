@@ -16,7 +16,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/tsyche/init-me/main/init.sh 
 
 Tries GitHub first, falls back to the GitLab mirror if that fetch fails —
 same script either way. A GitHub Actions workflow mirrors `main` and tags to
-GitLab on every push (plus a daily safety net).
+GitLab on every push.
 
 You'll be prompted for:
 1. What kind of machine this is — personal, employer-owned, or a
