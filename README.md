@@ -25,6 +25,10 @@ You'll be prompted for:
    installed below, see [`init.sh`](init.sh) for details)
 2. Homebrew install (sudo password, macOS only first time)
 3. Personal machines: `gh auth login` (opens browser — log in and approve).
+   On macOS, then create a `github-personal` key in Secretive and save its
+   public key to `~/.ssh/secretive/github-personal.pub`; init.sh links it as
+   `~/.ssh/id_personal.pub` and registers it (Linux generates a dated
+   ed25519 key instead).
    Employer-owned and family/other-person machines: a GitHub Personal Access
    Token instead (no gh CLI, no SSH keys tied to your own GitHub identities)
    for the initial clone — family machines then get an optional follow-up

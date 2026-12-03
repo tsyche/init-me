@@ -443,15 +443,9 @@ for _candidate in "${_bootstrap_key_candidates[@]}"; do
   _existing_bootstrap_key="$_candidate"
   break
 done
-if [[ -n "$_existing_bootstrap_key" ]]; then
-  BOOTSTRAP_SSH_KEY="$_existing_bootstrap_key"
-else
-  info "No SSH key present after GitHub auth — generating one (passphrase optional, prompted below)..."
-  key_name="id_${_bootstrap_key_host}_$(date +%Y%m%d)"
-  BOOTSTRAP_SSH_KEY="$HOME/.ssh/$key_name"
-  ssh-keygen -t ed25519 -f "$BOOTSTRAP_SSH_KEY" -C "$(whoami)@${_bootstrap_key_host}"
-  key_title="$key_name"
-  if ! gh ssh-key add "$BOOTSTRAP_SSH_KEY.pub" --title "$key_title" 2>/tmp/gh-ssh-key-add.err; then
+_gh_key_add() {
+  local pub="$1" title="$2"
+  if ! gh ssh-key add "$pub" --title "$title" 2>/tmp/gh-ssh-key-add.err; then
     # A token from a prior run (before this scope was requested at login)
     # won't have admin:public_key — refresh it in place rather than require
     # a full re-auth, then retry the same upload once.
@@ -462,13 +456,55 @@ else
       # stale), so it's easy to not be watching when it happens.
       read -r -p "This refresh also needs a fresh device code — press Enter when ready to complete it right away... "
       gh auth refresh -h github.com -s admin:public_key
-      gh ssh-key add "$BOOTSTRAP_SSH_KEY.pub" --title "$key_title"
+      gh ssh-key add "$pub" --title "$title"
     else
       cat /tmp/gh-ssh-key-add.err >&2
       exit 1
     fi
   fi
   rm -f /tmp/gh-ssh-key-add.err
+}
+
+# macOS: the GitHub key is a Secretive (Secure Enclave) key, so a
+# prompt-injected agent can't copy it. Keys can only be made in Secretive's
+# GUI, so this waits for the exported public key, then links it as
+# ~/.ssh/id_personal.pub with no private key file. That is the layout
+# dotfile-matrix's bootstrap.sh uses, so its step 5 finds this key and skips.
+SECRETIVE_SOCK="$HOME/Library/Containers/com.maxgoedjen.Secretive.SecretAgent/Data/socket.ssh"
+_secretive_github_key() {
+  local pub="$HOME/.ssh/secretive/github-personal.pub"
+  mkdir -p "$HOME/.ssh/secretive"
+  chmod 700 "$HOME/.ssh/secretive"
+  until [[ -s "$pub" ]] && ssh-keygen -lf "$pub" >/dev/null 2>&1; do
+    echo "Open Secretive, enable its login item, create a key named \"github-personal\""
+    echo "and save its public key to $pub"
+    read -r -p "Press Enter once it's saved... " || return 1
+  done
+  ln -sfn "$pub" "$HOME/.ssh/id_personal.pub"
+}
+
+if [[ "$OS" == "mac" ]]; then
+  brew list --cask secretive &>/dev/null || brew install --cask secretive
+  [[ -e "$HOME/.ssh/id_personal.pub" ]] || _secretive_github_key
+  BOOTSTRAP_SSH_KEY="$HOME/.ssh/id_personal"
+  # Checked every run, not only after creating the link: a failed upload on
+  # an earlier run would otherwise leave a linked key GitHub doesn't know.
+  if ! grep -qF "$(awk '{print $2}' "$BOOTSTRAP_SSH_KEY.pub")" <<<"$(gh ssh-key list 2>/dev/null)"; then
+    _gh_key_add "$BOOTSTRAP_SSH_KEY.pub" "id_tsyche_${_bootstrap_key_host}_secretive"
+    read -r -p "Also add $BOOTSTRAP_SSH_KEY.pub to GitLab (User Settings > SSH Keys) — press Enter once done... " || true
+  fi
+  # No ~/.ssh/config.local (IdentityAgent) yet, so point ssh at Secretive's
+  # agent directly. Exported: the clones below and setup-all.sh inherit it.
+  [[ -S "$SECRETIVE_SOCK" ]] || info "WARNING: Secretive's agent isn't running — open Secretive and enable its login item, or the clones below will fail."
+  export SSH_AUTH_SOCK="$SECRETIVE_SOCK"
+elif [[ -n "$_existing_bootstrap_key" ]]; then
+  BOOTSTRAP_SSH_KEY="$_existing_bootstrap_key"
+else
+  info "No SSH key present after GitHub auth — generating one (passphrase optional, prompted below)..."
+  key_name="id_${_bootstrap_key_host}_$(date +%Y%m%d)"
+  BOOTSTRAP_SSH_KEY="$HOME/.ssh/$key_name"
+  ssh-keygen -t ed25519 -f "$BOOTSTRAP_SSH_KEY" -C "$(whoami)@${_bootstrap_key_host}"
+  _gh_key_add "$BOOTSTRAP_SSH_KEY.pub" "$key_name"
 fi
 
 # github.com isn't in known_hosts on a fresh box, so the first `git clone`
@@ -485,6 +521,8 @@ chmod 644 "$BOOTSTRAP_SSH_KEY.pub" 2>/dev/null || true
 
 ## ADD SSH KEY TO AGENT ##
 
+# macOS uses Secretive's agent (above), which already holds the key.
+if [[ "$OS" != "mac" ]]; then
 # Exit status 2 from `ssh-add -l` specifically means "no agent reachable" (1
 # means an agent is up but holds no identities yet — that's fine, don't
 # start a redundant one). macOS always has one via launchd; a bare Linux
@@ -507,6 +545,7 @@ fi
 info "Adding SSH key to agent (you'll be prompted for passphrase once)..."
 # Only this bootstrap-time key at this stage (id_personal/id_work don't exist yet)
 ssh-add "$BOOTSTRAP_SSH_KEY" || true
+fi
 
 elif [[ "$MACHINE_TYPE" == "employer" ]]; then
   # Employer-owned: no gh CLI, no SSH keys tied to your own GitHub

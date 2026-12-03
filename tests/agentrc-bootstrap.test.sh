@@ -110,8 +110,8 @@ HOME="$migrated_home" "$ROOT/scripts/install-agentrc.sh" "$migrated"
 [[ "$(cat "$migrated_home/.claude/tracked")" == 'repository version' ]] || fail "tracked file was not installed"
 [[ "$(cat "$migrated_home/.codex/auth.json")" == 'secret runtime' ]] || fail "runtime auth file was overwritten"
 [[ "$(readlink "$migrated_home/.codex/TOOLS.md")" == '../.claude/TOOLS.md' ]] || fail "machine-specific symlink was not normalized"
-find "$migrated_home/agentrc-bootstrap-backup" -type f -name tracked -exec grep -Fq 'local version' {} \; \
-  -print | grep -q . || fail "conflicting tracked file was not backed up"
+[[ -n "$(find "$migrated_home/agentrc-bootstrap-backup" -type f -name tracked \
+  -exec grep -Fq 'local version' {} \; -print)" ]] || fail "conflicting tracked file was not backed up"
 git -C "$migrated_home" --git-dir="$migrated_home/.agentrc/.git" --work-tree="$migrated_home" diff --quiet \
   || fail "installed tracked tree differs from HEAD"
 git -C "$migrated_home" --git-dir="$migrated_home/.agentrc/.git" --work-tree="$migrated_home" diff --cached --quiet \
