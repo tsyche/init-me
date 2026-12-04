@@ -38,4 +38,6 @@ _secretive_github_key </dev/null >/dev/null || fail "valid key failed"
 grep -q '_secretive_github_key$' "$ROOT/init.sh" || fail "init.sh never calls it"
 # shellcheck disable=SC2016  # literal $OS
 grep -qF 'if [[ "$OS" != "mac" ]]; then' "$ROOT/init.sh" || fail "ssh-add not skipped on macOS"
+# Pinned, so an unattended `brew upgrade` can't replace the SSH agent.
+grep -q 'brew pin --cask secretive' "$ROOT/init.sh" || fail "init.sh never pins Secretive"
 echo "secretive-key: ok"

@@ -485,6 +485,8 @@ _secretive_github_key() {
 
 if [[ "$OS" == "mac" ]]; then
   brew list --cask secretive &>/dev/null || brew install --cask secretive
+  # Pinned: an unattended `brew upgrade` can leave its SSH agent hanging.
+  brew pin --cask secretive || info "WARNING: couldn't pin Secretive — run: brew pin --cask secretive"
   [[ -e "$HOME/.ssh/id_personal.pub" ]] || _secretive_github_key
   BOOTSTRAP_SSH_KEY="$HOME/.ssh/id_personal"
   # Checked every run, not only after creating the link: a failed upload on
