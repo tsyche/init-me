@@ -1,7 +1,7 @@
 set shell := ["bash", "-euc"]
 
 default:
-    just --list
+    @just --list
 
 # shellcheck every script (same as CI)
 lint:
