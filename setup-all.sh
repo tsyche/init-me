@@ -309,6 +309,9 @@ info "Running setup for each repo..."
 
 # dotfile-matrix: full bootstrap
 info "Step 1: dotfile-matrix bootstrap..."
+# bootstrap.sh would otherwise end with `exec zsh`, handing the user a shell
+# that still holds the token, before the steps and purge below ever run.
+export BOOTSTRAP_NO_SHELL=1
 run_step "dotfile-matrix bootstrap" "$REPOS_DIR/dotfile-matrix/bootstrap.sh"
 
 # configgy-smalls: sync if it has a sync script — never cloned at all on
@@ -416,6 +419,6 @@ if (( ${#pending[@]} > 0 )); then
   info ""
 fi
 info "Next steps:"
-info "  1. Restart your shell: zrestart"
+info "  1. Open a new terminal window to load the new shell config"
 info "  2. Configure machine-specific settings: edit ~/.zshrc.local and ~/.gitconfig.local"
 info "  3. Run /system-cleanup anytime to audit disk usage"
