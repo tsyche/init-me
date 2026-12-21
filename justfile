@@ -5,11 +5,11 @@ default:
 
 # shellcheck every script (same as CI)
 lint:
-    shellcheck init.sh setup-all.sh scripts/*.sh tests/*.sh
+    shellcheck init.sh setup-all.sh update-skills.sh scripts/*.sh tests/*.sh
 
 # run all tests (same as CI)
 test:
-    for t in tests/*.test.sh; do bash "$t"; done
+    bash scripts/run-tests.sh
 
 # copy the newer of AGENTS.md / CLAUDE.md over the other
 sync-docs:

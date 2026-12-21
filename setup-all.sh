@@ -387,6 +387,9 @@ elif [[ "$MACHINE_TYPE" == "family" ]]; then
   source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"
   _install_family_claude_settings "$REPOS_DIR/init-me/config/family-claude-settings.json" "$HOME/.claude/settings.json" ||
     warn "Could not install the family baseline Claude Code settings."
+  if [[ -f "$AGENTRC_DEST/$LIGHT_RECORD" ]]; then
+    _light_add_alias "$HOME/.zshrc.local" || warn "Could not add the skillup alias."
+  fi
 else
   info "Step 5: agentrc (already in place); checking framework.env..."
   # Personal machines only. Asks only if ~/Repos already holds something to
@@ -447,4 +450,6 @@ fi
 info "Next steps:"
 info "  1. Open a new terminal window to load the new shell config"
 info "  2. Configure machine-specific settings: edit ~/.zshrc.local and ~/.gitconfig.local"
-info "  3. Run /system-cleanup anytime to audit disk usage"
+if [[ -d "$AGENTRC_DEST/skills/system-cleanup" ]]; then
+  info "  3. Run /system-cleanup anytime to audit disk usage"
+fi

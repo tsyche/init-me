@@ -2,7 +2,7 @@
 
 ## TL;DR
 
-Bash bootstrap for a blank macOS/Linux machine (`init.sh`, `setup-all.sh`, `scripts/install-agentrc.sh`). It is public only so the `curl` one-liner works without a GitHub login; nobody else uses it and the repos it clones are private, so keep repo hygiene light.
+Bash bootstrap for a blank macOS/Linux machine (`init.sh`, `setup-all.sh`, `update-skills.sh`, `scripts/install-agentrc.sh`). It is public only so the `curl` one-liner works without a GitHub login; nobody else uses it and the repos it clones are private, so keep repo hygiene light.
 
 ## Commands
 

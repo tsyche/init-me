@@ -91,6 +91,25 @@ Employer-owned and family/other-person machines don't get the full set above —
 
 Family/other-person machines also install family-relevant tools (Syncthing, a personal VPN client, Cryptomator, etc.) by default rather than excluding them — the opposite default from employer-owned machines. Instead of being installed by default, Steam and Microsoft Edge (macOS) and Starship (every OS) each get a prompt that defaults to No. Two more prompts on macOS ask whether to also install other dev tools (devin-desktop, Antigravity, Beekeeper Studio, Bruno, Charles, UTM) and AI coding tools (Claude Code, Codex, Grok Build, OpenCode, Cline); declining either just adds them to `~/.install-exclude.local`, editable anytime.
 
+### Updating a family machine's skills
+
+Refreshes only the allowlisted skills/scripts, without re-running setup. Run
+`skillup` (listed in `helpme`, and offered by `sup`). Setup adds that alias to `~/.zshrc.local` when
+the skills are installed. A machine set up earlier gets it from its first run
+of the full command:
+
+```bash
+git -C ~/Repos/init-me pull --ff-only && ~/Repos/init-me/update-skills.sh
+```
+
+It asks for a fine-grained PAT (as above, but `agentrc` is the only repository
+it needs) and never stores it. A skill edited or deleted on that machine is
+only replaced or restored if you say yes, and the edited version is saved under
+`~/.claude/skills-backup/` first. Machines set up before the install record
+(`~/.claude/.agentrc-light-installed`) existed are asked about every skill that
+differs, once. It refuses to run on personal machines and on machines that
+never had the skills installed.
+
 ## Migrating a legacy personal machine
 
 Do not pull `agentrc` while its Git metadata still lives at

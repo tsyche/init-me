@@ -646,8 +646,7 @@ for repo in "${PRIVATE_REPOS[@]}"; do
       # checkout of agentrc: no per-project memory, no plans, nothing of
       # yours ends up here, and nothing this machine's owner does in Claude
       # Code can accidentally get pushed back to your repo. Updating later
-      # means re-running the copy, not `git pull` — see scriptorium's
-      # refresh script.
+      # means re-running the copy, not `git pull` — see update-skills.sh.
       read -r -p "Install the custom Claude skills/scripts on this machine? [y/N] " _want_agentrc_light
       # setup-all.sh (exec'd below) must not ask or copy a second time.
       export AGENTRC_LIGHT_HANDLED=1

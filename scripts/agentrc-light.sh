@@ -1,5 +1,5 @@
 #!/bin/bash
-# Sourced by init.sh and setup-all.sh: the ONE place that decides what a
+# Sourced by init.sh, setup-all.sh and update-skills.sh: the ONE place that decides what a
 # family/other-person machine gets from agentrc, plus its baseline Claude
 # Code settings (agentrc's own settings.json is personal and never ships
 # there). Never copy skills/ or
@@ -13,13 +13,66 @@
 FAMILY_SKILLS=(
   audit-docs audit-workflow commit-message consolidate-docs find-skills
   investigate-first lean-build make-to-just pr-summary safe-refactor
-  surgical-patch verify-and-stop
+  surgical-patch system-cleanup verify-and-stop
+  audit-code audit-plans audit-roadmap audit-tests audit-usability audit-ux-e2e
+  drift-check generate-gtg handoff-prompt init-repo migration next-up plan-up
+  pr-comments-resolve
   caveman caveman-commit caveman-compress caveman-explore caveman-help
   caveman-review cavecrew
+  model-tiers.toml # not a skill: read by check-skill-model.py
+)
+# Per-person data inside a shipped skill (names private repos). The skills treat
+# a missing file as empty. Keep in step with agentrc's framework.manifest.
+FAMILY_SKILL_EXCLUDES=(
+  audit-plans/references/accepted-findings.md
+  audit-plans/references/watch-list.md
 )
 FAMILY_SCRIPTS=(
   audit-check.sh audit-last.sh record-audit.sh caveman-trim.sh
+  check-skill-model.py
 )
+
+# What was installed, one "hash item" line each, so update-skills.sh can tell a
+# locally edited skill from one that is merely old.
+LIGHT_RECORD=".agentrc-light-installed"
+
+# _light_hash ROOT ITEM — content hash of ROOT/ITEM (e.g. skills/commit-message),
+# ignoring per-person files and OS/Python litter. git, because shasum and
+# sha256sum differ between macOS and Linux.
+_light_hash() {
+  local f x
+  (
+    cd "$1" || exit 1
+    find "$2" \( -type f -o -type l \) ! -name .DS_Store ! -path '*/__pycache__/*' | LC_ALL=C sort |
+      while IFS= read -r f; do
+        for x in "${FAMILY_SKILL_EXCLUDES[@]}"; do [[ "$f" != "skills/$x" ]] || continue 2; done
+        printf '%s %s\n' "$(git hash-object --no-filters "$f")" "$f"
+      done | git hash-object --stdin
+  )
+}
+
+# _light_recorded DEST ITEM — print the recorded hash, or nothing.
+_light_recorded() {
+  [[ ! -f "$1/$LIGHT_RECORD" ]] || awk -v i="$2" '$2 == i { print $1 }' "$1/$LIGHT_RECORD"
+}
+
+# _light_record DEST ITEM HASH — set the recorded hash.
+_light_record() {
+  local file="$1/$LIGHT_RECORD"
+  {
+    [[ ! -f "$file" ]] || awk -v i="$2" '$2 != i' "$file"
+    echo "$3 $2"
+  } > "$file.tmp" && mv "$file.tmp" "$file"
+}
+
+# _light_check_helpers DEST — a shipped skill that calls an unshipped script
+# breaks only when it is used, so say so now.
+_light_check_helpers() {
+  local ref
+  while IFS= read -r ref; do
+    [[ -e "$1/scripts/$ref" ]] || echo "WARNING: an installed skill needs scripts/$ref — add it to FAMILY_SCRIPTS."
+  done < <(grep -rhoE '\.claude/scripts/[A-Za-z0-9_-]+\.(sh|py)' "$1/skills" 2>/dev/null | sed 's|.*/||' | sort -u)
+}
 
 # _install_agentrc_light SRC DEST — copy only allowlisted skills/scripts from
 # a throwaway agentrc clone. Names missing from the clone are reported and
@@ -30,20 +83,42 @@ _install_agentrc_light() {
   [[ -d "$src/.claude" ]] && src="$src/.claude"
   mkdir -p "$dest/skills" "$dest/scripts"
   for item in "${FAMILY_SKILLS[@]}"; do
-    if [[ -d "$src/skills/$item" ]]; then
-      cp -a "$src/skills/$item" "$dest/skills/" || rc=1
+    if [[ -e "$src/skills/$item" ]]; then
+      { cp -a "$src/skills/$item" "$dest/skills/" &&
+        _light_record "$dest" "skills/$item" "$(_light_hash "$src" "skills/$item")"; } || rc=1
     else
       echo "WARNING: skills/$item not found in agentrc — skipped."
     fi
   done
+  for item in "${FAMILY_SKILL_EXCLUDES[@]}"; do
+    # Only remove what this copy brought in, never the owner's own file.
+    [[ ! -e "$dest/skills/$item" ]] || ! cmp -s "$src/skills/$item" "$dest/skills/$item" || rm -f "$dest/skills/$item" || rc=1
+  done
   for item in "${FAMILY_SCRIPTS[@]}"; do
     if [[ -f "$src/scripts/$item" ]]; then
-      cp -a "$src/scripts/$item" "$dest/scripts/" || rc=1
+      { cp -a "$src/scripts/$item" "$dest/scripts/" &&
+        _light_record "$dest" "scripts/$item" "$(_light_hash "$src" "scripts/$item")"; } || rc=1
     else
       echo "WARNING: scripts/$item not found in agentrc — skipped."
     fi
   done
+  _light_check_helpers "$dest"
   return "$rc"
+}
+
+# _light_add_alias FILE — add the `skillup` alias to ~/.zshrc.local: it is per
+# machine, `helpme` reads it, and family machines can't pull dotfile-matrix.
+# Skipped if FILE is missing: creating it would stop bootstrap.sh from
+# installing its template.
+_light_add_alias() {
+  [[ -f "$1" ]] || return 0
+  ! grep -qE '^[[:space:]]*(alias skillup=|skillup\(\))' "$1" || return 0
+  cat >> "$1" <<'ALIAS' || return 1
+
+# help: skillup: update the shared Claude skills on this machine (asks for a GitHub token)
+alias skillup='git -C ~/Repos/init-me pull --ff-only && ~/Repos/init-me/update-skills.sh'
+ALIAS
+  echo "Added the skillup alias to $1 (open a new terminal to use it)."
 }
 
 # _install_family_claude_settings SRC DEST — install the family baseline
