@@ -1,0 +1,41 @@
+{
+  "permissions": {
+    "disableBypassPermissionsMode": "disable",
+    "deny": [
+      "Read(~/.ssh/id_*)",
+      "Read(~/.ssh/*.pem)",
+      "Read(~/.aws/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.netrc)",
+      "Read(**/.env*)"
+    ],
+    "ask": [
+      "Bash(git push*)",
+      "Bash(git * push*)",
+      "Bash(rm -rf*)",
+      "Bash(sudo*)",
+      "Edit(~/.claude/settings.json)",
+      "Edit(~/.ssh/**)"
+    ]
+  },
+  "sandbox": {
+    "enabled": true,
+    "allowUnsandboxedCommands": true,
+    "filesystem": {
+      "denyRead": [
+        "~/.ssh/id_*",
+        "~/.ssh/*.pem",
+        "~/.aws",
+        "~/.gnupg",
+        "~/.config/gcloud",
+        "~/.docker/config.json",
+        "~/.netrc"
+      ],
+      "denyWrite": [
+        "~/.claude/settings.json"
+      ]
+    }
+  }
+}

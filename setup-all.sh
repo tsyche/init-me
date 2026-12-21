@@ -368,7 +368,13 @@ fi
 if [[ "$MACHINE_TYPE" == "employer" ]]; then
   info "Step 5: agentrc (skipped, employer machine)"
 elif [[ "$MACHINE_TYPE" == "family" ]]; then
-  info "Step 5: agentrc (light install only if you opted in above, no further setup needed)"
+  info "Step 5: agentrc (light install only if you opted in above); baseline Claude Code settings..."
+  # Installed even if Claude Code was declined, so the protections are
+  # already in place if it is added later.
+  # shellcheck source=scripts/agentrc-light.sh
+  source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"
+  _install_family_claude_settings "$REPOS_DIR/init-me/config/family-claude-settings.json" "$HOME/.claude/settings.json" ||
+    warn "Could not install the family baseline Claude Code settings."
 else
   info "Step 5: agentrc (no setup needed, already in place)"
 fi
