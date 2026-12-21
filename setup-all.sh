@@ -110,27 +110,39 @@ fi
 # issues", which reads as "it ran and something went wrong" and sent the
 # investigation entirely the wrong way. Existence and executability are now
 # checked up front, and the real exit code is always reported.
+FAILED_STEPS=""
 run_step() {
   local label="$1" path="$2"
   shift 2
 
   if [[ ! -e "$path" ]]; then
     warn "$label — DID NOT RUN: $path does not exist"
+    FAILED_STEPS+=" [$label]"
     return
   fi
   if [[ ! -x "$path" ]]; then
     warn "$label — DID NOT RUN: $path exists but is not executable (chmod +x)"
+    FAILED_STEPS+=" [$label]"
     return
   fi
 
   local rc=0
   "$path" "$@" || rc=$?
+  (( rc == 0 )) || FAILED_STEPS+=" [$label]"
   case "$rc" in
     0)   ;;
     126) warn "$label — FAILED (rc=126): found but could not be executed" ;;
     127) warn "$label — FAILED (rc=127): a command inside it was not found" ;;
     *)   warn "$label — FAILED (rc=$rc). Where it stopped: tail -5 ~/bootstrap-steps.log; why: cat ~/bootstrap-error.log" ;;
   esac
+}
+
+report_result() {
+  if [[ -n "$FAILED_STEPS" ]]; then
+    warn "Setup INCOMPLETE — failed:$FAILED_STEPS. See the warnings above; fix the cause and re-run."
+  else
+    info "Setup complete!"
+  fi
 }
 
 # Builds the clone URL for $1 (repo name) — SSH for personal machines, HTTPS
@@ -422,7 +434,7 @@ for d in "$REPOS_DIR/dotfile-matrix" "$AGENTRC_DEST" "$REPOS_DIR/configgy-smalls
   fi
 done
 
-info "Setup complete!"
+report_result
 info ""
 if (( ${#pending[@]} > 0 )); then
   warn "Unresolved merge conflicts from adopting existing content:"
