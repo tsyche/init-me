@@ -45,7 +45,7 @@ Settings → Developer settings → Personal access tokens → Fine-grained toke
 | Field | Value |
 |---|---|
 | Resource owner | `tsyche` (the account owning these repos) |
-| Repository access | Select `dotfile-matrix`, `configgy-smalls`, and `scriptorium`; family users who may install the optional agent skills/scripts must also select `agentrc` |
+| Repository access | Select `dotfile-matrix`, `configgy-smalls`, and `scriptorium` (the agent framework uses its own deploy key, not this token) |
 | Permissions | Repository → **Contents: Read-only** (nothing else) |
 | Expiration | Shortest offered — a bootstrap takes minutes, not days |
 
@@ -86,29 +86,28 @@ Employer-owned and family/other-person machines don't get the full set above —
 | Machine type | `agentrc` | `configgy-smalls` | `scriptorium` |
 |---|---|---|---|
 | Personal | Full `$HOME` worktree | Full clone | Full clone |
-| Employer-owned | Skipped — Claude Code itself isn't installed there either | Shallow clone (depth 1) | Shallow clone (depth 1) |
-| Family/other-person | Optional — only the allowlisted skills/scripts (`FAMILY_SKILLS`/`FAMILY_SCRIPTS` in `scripts/agentrc-light.sh`; no git history, memory or plans), prompted at setup. Always gets a baseline `~/.claude/settings.json` (`config/family-claude-settings.json`: sandbox on, credential files unreadable, prompts for push/`sudo`/`rm -rf`, bypass mode off), installed only if none exists | Skipped | Skipped |
+| Employer-owned | Never cloned. Optional agent framework instead (see below) | Shallow clone (depth 1) | Shallow clone (depth 1) |
+| Family/other-person | Never cloned. Optional agent framework instead (see below). Without it, gets a baseline `~/.claude/settings.json` (`config/family-claude-settings.json`: sandbox on, credential files unreadable, prompts for push/`sudo`/`rm -rf`, bypass mode off), installed only if none exists | Skipped | Skipped |
 
-Family/other-person machines also install family-relevant tools (Syncthing, a personal VPN client, Cryptomator, etc.) by default rather than excluding them — the opposite default from employer-owned machines. Instead of being installed by default, Steam and Microsoft Edge (macOS) and Starship (every OS) each get a prompt that defaults to No. Two more prompts on macOS ask whether to also install other dev tools (devin-desktop, Antigravity, Beekeeper Studio, Bruno, Charles, UTM) and AI coding tools (Claude Code, Codex, Grok Build, OpenCode, Cline); declining either just adds them to `~/.install-exclude.local`, editable anytime.
+Family/other-person machines also install family-relevant tools (Syncthing, a personal VPN client, Cryptomator, etc.) by default rather than excluding them — the opposite default from employer-owned machines. Instead of being installed by default, Steam and Microsoft Edge (macOS) and Starship (every OS) each get a prompt that defaults to No. Two more prompts on macOS ask whether to also install other dev tools (devin-desktop, Beekeeper Studio, Bruno, Charles, UTM) and AI coding tools (Claude Code, Codex, Grok Build, OpenCode, Cline, Pi, Antigravity CLI); declining either just adds them to `~/.install-exclude.local`, editable anytime.
 
-### Updating a family machine's skills
+### Agent framework (family and employer machines)
 
-Refreshes only the allowlisted skills/scripts, without re-running setup. Run
-`skillup` (listed in `helpme`, and offered by `sup`). Setup adds that alias to `~/.zshrc.local` when
-the skills are installed. A machine set up earlier gets it from its first run
-of the full command:
+`setup-all.sh` asks once, before bootstrap, whether to install the agent
+framework, and installs it at Step 5 with `scripts/framework-install.sh`:
 
-```bash
-git -C ~/Repos/init-me pull --ff-only && ~/Repos/init-me/update-skills.sh
-```
-
-It asks for a fine-grained PAT (as above, but `agentrc` is the only repository
-it needs) and never stores it. A skill edited or deleted on that machine is
-only replaced or restored if you say yes, and the edited version is saved under
-`~/.claude/skills-backup/` first. Machines set up before the install record
-(`~/.claude/.agentrc-light-installed`) existed are asked about every skill that
-differs, once. It refuses to run on personal machines and on machines that
-never had the skills installed.
+- **Framework:** the `agentrc-framework` repo (exported from `agentrc`; no
+  memory, plans or personal settings), cloned to
+  `~/.local/share/agentrc-framework` with a per-machine read-only deploy key.
+  On first run it prints the key for the repo owner to add on GitHub.
+- **Overlay:** `~/.agentrc/.git` with `$HOME` as worktree, holding this
+  person's own config. Local only, or pushed to a remote they choose; an
+  employer overlay may never point at the framework owner's GitHub.
+- **Updates:** run `skillup` (alias added to `~/.zshrc.local`, listed in
+  `helpme`). Incoming commits are shown before they are applied, and a file
+  edited or deleted on the machine is replaced only after a yes, with a backup
+  in `~/.agentrc/backup/<timestamp>/`. An old skills-only install
+  (`~/.claude/.agentrc-light-installed`) is migrated on the first run.
 
 ## Migrating a legacy personal machine
 
