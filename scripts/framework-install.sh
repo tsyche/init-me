@@ -337,7 +337,10 @@ if [[ -f "$HOME/.codex/AGENTS.md" && ! -e "$LAST_BUILD" ]]; then
   to_backup .codex/AGENTS.md
   warn "Moved your ~/.codex/AGENTS.md to $BACKUP; put anything personal from it into ~/.claude/CLAUDE.personal.md."
 fi
-if [[ ! -e "$HOME/.claude/CLAUDE.personal.md" ]]; then
+if [[ ! -e "$HOME/.claude/CLAUDE.personal.md" && -f "$FRAMEWORK_DIR/.claude/CLAUDE.personal.example.md" ]]; then
+  cp "$FRAMEWORK_DIR/.claude/CLAUDE.personal.example.md" "$HOME/.claude/CLAUDE.personal.md"
+  info "Started ~/.claude/CLAUDE.personal.md from the framework's example: add your own voice and rules there."
+elif [[ ! -e "$HOME/.claude/CLAUDE.personal.md" ]]; then
   cat >"$HOME/.claude/CLAUDE.personal.md" <<'EOF'
 <!-- Your own instructions for Claude Code and Codex go here (name, preferences,
      folders to stay out of). The framework's CLAUDE.md loads this file, and

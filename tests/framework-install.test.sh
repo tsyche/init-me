@@ -41,6 +41,7 @@ put .agentrc/FRAMEWORK_VERSION 'source_commit=abc'
 put .agentrc/scripts/sync.sh v1
 put .claude/CLAUDE.md $'framework rules\n@~/.claude/CLAUDE.personal.md'
 put .claude/settings.base.json '{"base": true}'
+put .claude/CLAUDE.personal.example.md 'starter'
 put .claude/.gitignore '.DS_Store'
 for s in commit-message next-up plan-up audit-plans req-score; do put ".claude/skills/$s/SKILL.md" v1; done
 put .claude/scripts/audit-last.sh v1
@@ -165,6 +166,7 @@ new_home emp
 ! OVERLAY_URL="git@github.com:tsyche/overlay.git" MACHINE_TYPE=employer run || fail "employer overlay cloned from the owner's GitHub"
 [[ ! -e "$H/.agentrc/.git" ]] || fail "refused clone left an overlay"
 MACHINE_TYPE=employer run || fail "employer install failed"
+is .claude/CLAUDE.personal.md starter
 for url in git@github.com:tsyche/x.git https://github.com/TSYCHE/x https://tsyche@github.com/other/x.git ssh://git@github.com/tsyche/x; do
   ! out="$(HOME="$H" "$ROOT/scripts/overlay-remote.sh" "$url" 2>&1)" || fail "employer remote allowed: $url"
 done
