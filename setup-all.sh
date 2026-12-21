@@ -263,30 +263,15 @@ mkdir -p "$REPOS_DIR"
 # Clone/pull dotfile-matrix
 sync_repo "dotfile-matrix" "$REPOS_DIR/dotfile-matrix"
 
-# Clone/pull agentrc — skipped on employer machines, since Claude Code
-# itself (claude-code@latest) is already in bootstrap.sh's EMPLOYER_EXCLUDES
-# and never gets installed there; nothing to serve its config repo either.
-# Family/other-person machines get the same "light" skills/scripts-only
-# treatment as init.sh — see there for the full rationale.
-if [[ "$MACHINE_TYPE" == "employer" ]]; then
-  info "Employer machine — skipping agentrc (Claude Code isn't installed there either)."
-elif [[ "$MACHINE_TYPE" == "family" && -n "${AGENTRC_LIGHT_HANDLED:-}" ]]; then
-  info "Claude skills/scripts already handled by init.sh — not asking again."
-elif [[ "$MACHINE_TYPE" == "family" ]]; then
-  read -r -p "Install the custom Claude skills/scripts on this machine? [y/N] " _want_agentrc_light
-  if [[ "$_want_agentrc_light" =~ ^[Yy]$ ]]; then
-    info "Installing allowlisted skills/scripts only (not a full agentrc clone)..."
-    _tmp_agentrc="$(mktemp -d)"
-    git clone --quiet --depth=1 "$(_clone_url "agentrc")" "$_tmp_agentrc"
-    # shellcheck source=scripts/agentrc-light.sh
-    source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"
-    if _install_agentrc_light "$_tmp_agentrc" "$AGENTRC_DEST"; then
-      info "Allowlisted skills/scripts installed to $AGENTRC_DEST."
-    else
-      warn "some skills/scripts failed to copy — install is incomplete."
-    fi
-    rm -rf "$_tmp_agentrc"
-  fi
+# agentrc: personal machines get the full repo. Family and employer machines
+# never get it: they are offered the agent framework instead (the exported
+# agentrc-framework repo plus a local overlay, scripts/framework-install.sh).
+# Asked here so the answer is in before the long bootstrap; installed at Step
+# 5, once bootstrap.sh has brought jq.
+if [[ "$MACHINE_TYPE" == "employer" || "$MACHINE_TYPE" == "family" ]]; then
+  # shellcheck source=scripts/agentrc-light.sh
+  source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"
+  _framework_ask
 else
   set +e
   "$AGENTRC_INSTALLER" "$(_clone_url "agentrc")"
@@ -377,19 +362,13 @@ else
 fi
 
 # agentrc: no setup needed (it's just configs, auto-loaded from ~/.claude)
-if [[ "$MACHINE_TYPE" == "employer" ]]; then
-  info "Step 5: agentrc (skipped, employer machine)"
-elif [[ "$MACHINE_TYPE" == "family" ]]; then
-  info "Step 5: agentrc (light install only if you opted in above); baseline Claude Code settings..."
-  # Installed even if Claude Code was declined, so the protections are
-  # already in place if it is added later.
-  # shellcheck source=scripts/agentrc-light.sh
-  source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"
-  _install_family_claude_settings "$REPOS_DIR/init-me/config/family-claude-settings.json" "$HOME/.claude/settings.json" ||
-    warn "Could not install the family baseline Claude Code settings."
-  if [[ -f "$AGENTRC_DEST/$LIGHT_RECORD" ]]; then
-    _light_add_alias "$HOME/.zshrc.local" || warn "Could not add the skillup alias."
-  fi
+if [[ "$MACHINE_TYPE" == "employer" || "$MACHINE_TYPE" == "family" ]]; then
+  info "Step 5: agent framework (${AGENTRC_FRAMEWORK:-no})..."
+  # A family machine without the framework still gets the baseline settings,
+  # even if Claude Code was declined, so the protections are in place if it is
+  # added later. The installer adds the skillup alias itself.
+  _framework_setup "$REPOS_DIR/init-me" ||
+    warn "Agent framework setup incomplete; rerun scripts/framework-install.sh (or skillup) later."
 else
   info "Step 5: agentrc (already in place); checking framework.env..."
   # Personal machines only. Asks only if ~/Repos already holds something to

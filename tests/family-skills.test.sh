@@ -1,6 +1,7 @@
 #!/bin/bash
-# The family "light" agentrc install (init.sh and setup-all.sh): copies only allowlisted skills and
-# scripts, never personal job-search material, git history or memory.
+# The old family "light" agentrc install (now only migrated by
+# framework-install.sh): copies only allowlisted skills and scripts, never
+# personal job-search material, git history or memory.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -55,13 +56,4 @@ if [[ "$(id -u)" != 0 ]]; then
   [[ "$rc" != 0 ]] || fail "copy failure swallowed"
 fi
 
-# Both entry points use the shared function; neither copies wholesale, and
-# setup-all.sh skips its own prompt when init.sh already asked.
-# shellcheck disable=SC2016  # literal $ in the patterns
-for f in init.sh setup-all.sh; do
-  grep -q 'source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"' "$ROOT/$f" || fail "$f does not use agentrc-light.sh"
-  ! grep -qE 'cp -a "?\$_claude_source/(skills|scripts)' "$ROOT/$f" || fail "$f still copies wholesale"
-done
-grep -q '^      export AGENTRC_LIGHT_HANDLED=1$' "$ROOT/init.sh" || fail "init.sh does not mark the prompt handled"
-grep -q 'AGENTRC_LIGHT_HANDLED:-' "$ROOT/setup-all.sh" || fail "setup-all.sh asks again"
 echo "ok"

@@ -50,6 +50,8 @@ ln -s "$T/real.json" "$dest"
 _install_family_claude_settings "$CFG" "$dest" >/dev/null || fail "symlink not a clean skip"
 [[ -L "$dest" && "$(cat "$T/real.json")" == '{"linked":true}' ]] || fail "replaced symlinked settings.json"
 
-# setup-all.sh installs it on family machines.
-grep -q '_install_family_claude_settings ' "$ROOT/setup-all.sh" || fail "setup-all.sh does not install it"
+# setup-all.sh installs it on family machines (via _framework_setup, whose
+# cases framework-offer.test.sh covers).
+grep -q '_install_family_claude_settings ' "$ROOT/scripts/agentrc-light.sh" || fail "_framework_setup does not install it"
+grep -q '_framework_setup ' "$ROOT/setup-all.sh" || fail "setup-all.sh does not install it"
 echo "ok"

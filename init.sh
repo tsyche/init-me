@@ -632,37 +632,11 @@ mkdir -p "$REPOS_DIR"
 
 for repo in "${PRIVATE_REPOS[@]}"; do
   if [[ "$repo" == "agentrc" ]]; then
-    # Claude Code itself (claude-code@latest) is already in bootstrap.sh's
-    # EMPLOYER_EXCLUDES, so it's never installed on an employer machine —
-    # cloning its config repo there would have nothing to serve. Keeps PAT
-    # scoping simpler too: one less repo to grant it access to.
-    if [[ "$MACHINE_TYPE" == "employer" ]]; then
-      info "Employer machine — skipping agentrc (Claude Code isn't installed there either)."
-      continue
-    elif [[ "$MACHINE_TYPE" == "family" ]]; then
-      # "Light" install, not a full agentrc clone — copies just the allowlisted
-      # skills/scripts out of a throwaway temp clone, then discards the temp
-      # clone's git history entirely. ~/.claude on this machine is NOT a git
-      # checkout of agentrc: no per-project memory, no plans, nothing of
-      # yours ends up here, and nothing this machine's owner does in Claude
-      # Code can accidentally get pushed back to your repo. Updating later
-      # means re-running the copy, not `git pull` — see update-skills.sh.
-      read -r -p "Install the custom Claude skills/scripts on this machine? [y/N] " _want_agentrc_light
-      # setup-all.sh (exec'd below) must not ask or copy a second time.
-      export AGENTRC_LIGHT_HANDLED=1
-      if [[ "$_want_agentrc_light" =~ ^[Yy]$ ]]; then
-        info "Installing skills/scripts only (not a full agentrc clone)..."
-        _tmp_agentrc="$(mktemp -d)"
-        git clone --quiet --depth=1 "$(_clone_url "$repo")" "$_tmp_agentrc"
-        # shellcheck source=scripts/agentrc-light.sh
-        source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"
-        if _install_agentrc_light "$_tmp_agentrc" "$AGENTRC_DEST"; then
-          info "Allowlisted skills/scripts installed to $AGENTRC_DEST."
-        else
-          info "WARNING: some skills/scripts failed to copy — install is incomplete."
-        fi
-        rm -rf "$_tmp_agentrc"
-      fi
+    # Family and employer machines never clone agentrc: setup-all.sh (exec'd
+    # below) offers them the agent framework instead, which uses its own
+    # read-only deploy key, so the PAT never needs agentrc access there.
+    if [[ "$MACHINE_TYPE" == "employer" || "$MACHINE_TYPE" == "family" ]]; then
+      info "Skipping agentrc here; setup-all.sh offers the agent framework instead."
       continue
     fi
     if [[ "$MACHINE_TYPE" == "personal" ]]; then
@@ -682,8 +656,7 @@ for repo in "${PRIVATE_REPOS[@]}"; do
     # configgy-smalls (your GUI app prefs) and scriptorium (your personal
     # scripts) are exactly the "specific to you" content a family/other-
     # person machine shouldn't carry — dotfile-matrix (the actual tools) is
-    # the only private repo this machine type gets, plus optionally
-    # agentrc-light above.
+    # the only private repo this machine type gets.
     if [[ "$MACHINE_TYPE" == "family" ]] && { [[ "$repo" == "configgy-smalls" ]] || [[ "$repo" == "scriptorium" ]]; }; then
       info "Family/other-person machine — skipping $repo (not applicable here)."
       continue

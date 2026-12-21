@@ -1,0 +1,6 @@
+# git blob hashes of every config/family-claude-settings.json version ever shipped.
+# framework-install.sh replaces a settings.json byte-identical to one of these
+# (never edited by its owner); any other file is absorbed into settings.personal.json.
+# Changing family-claude-settings.json? Add its new hash (git hash-object) here;
+# tests/framework-install.test.sh fails until you do.
+48688d90ad70937493edcbf286cf9cd1bbc76cce

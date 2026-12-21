@@ -1,10 +1,10 @@
 #!/bin/bash
-# Sourced by init.sh, setup-all.sh and update-skills.sh: the ONE place that decides what a
-# family/other-person machine gets from agentrc, plus its baseline Claude
-# Code settings (agentrc's own settings.json is personal and never ships
-# there). Never copy skills/ or
-# scripts/ wholesale anywhere else; a second, unfiltered copy in setup-all.sh
-# undid this allowlist in a VM test on 2026-12-20.
+# Sourced by setup-all.sh and scripts/framework-install.sh: the ONE place that
+# decides what a family/other-person machine gets from agentrc, plus its
+# baseline Claude Code settings (agentrc's own settings.json is personal and
+# never ships there). Never copy skills/ or scripts/ wholesale anywhere else; a
+# second, unfiltered copy in setup-all.sh undid this allowlist in a VM test on
+# 2026-12-20.
 # shellcheck disable=SC2034  # arrays are used by the sourcing scripts' tests
 
 # Family/other-person machines get ONLY these agentrc skills/scripts, never a
@@ -32,8 +32,9 @@ FAMILY_SCRIPTS=(
   check-skill-model.py
 )
 
-# What was installed, one "hash item" line each, so update-skills.sh can tell a
-# locally edited skill from one that is merely old.
+# What the old skills-only ("light") install copied, one "hash item" line each,
+# so framework-install.sh can migrate it, telling a locally edited skill from
+# one that is merely old.
 LIGHT_RECORD=".agentrc-light-installed"
 
 # _light_hash ROOT ITEM — content hash of ROOT/ITEM (e.g. skills/commit-message),
@@ -78,6 +79,8 @@ _light_check_helpers() {
 # a throwaway agentrc clone. Names missing from the clone are reported and
 # skipped; a failed copy returns 1 so the caller can warn (never a silent
 # half-install).
+# Setup no longer calls it: it is the old install that framework-install.sh
+# migrates, kept so the tests can build such a machine.
 _install_agentrc_light() {
   local src="$1" dest="$2" item rc=0
   [[ -d "$src/.claude" ]] && src="$src/.claude"
@@ -115,7 +118,7 @@ _light_add_alias() {
   ! grep -qE '^[[:space:]]*(alias skillup=|skillup\(\))' "$1" || return 0
   cat >> "$1" <<'ALIAS' || return 1
 
-# help: skillup: update the shared Claude skills on this machine (asks for a GitHub token)
+# help: skillup: update the agent framework (shared Claude/Codex skills and settings) on this machine
 alias skillup='git -C ~/Repos/init-me pull --ff-only && ~/Repos/init-me/update-skills.sh'
 ALIAS
   echo "Added the skillup alias to $1 (open a new terminal to use it)."
@@ -134,4 +137,42 @@ _install_family_claude_settings() {
   mkdir -p "$(dirname "$dest")" &&
     install -m 600 "$src" "$dest" &&
     echo "Installed family baseline Claude Code settings to $dest."
+}
+
+# _framework_ask — on family and employer machines, ask once whether to install
+# the agent framework. The answer goes in AGENTRC_FRAMEWORK (yes|no) for
+# _framework_setup. A preset answer or an installed framework is not asked about.
+_framework_ask() {
+  [[ -z "${AGENTRC_FRAMEWORK:-}" ]] || return 0
+  local answer=""
+  if [[ -e "$HOME/.agentrc/.framework-installed" ]]; then
+    AGENTRC_FRAMEWORK=yes
+  else
+    read -r -p "Install the agent framework (shared Claude/Codex skills and settings)? [y/N] " answer || answer=""
+    if [[ "$answer" =~ ^[Yy]$ ]]; then AGENTRC_FRAMEWORK=yes; else AGENTRC_FRAMEWORK=no; fi
+  fi
+  export AGENTRC_FRAMEWORK
+}
+
+# _framework_setup ROOT — run after bootstrap.sh (the installer needs jq): install
+# or update the framework if chosen. A family machine left without it, whether
+# declined or failed, gets the baseline settings.json instead.
+_framework_setup() {
+  local root="$1" rc=0
+  if [[ "${AGENTRC_FRAMEWORK:-no}" == yes ]]; then
+    MACHINE_TYPE="$MACHINE_TYPE" "$root/scripts/framework-install.sh" || rc=$?
+  fi
+  if [[ "$MACHINE_TYPE" == family && ! -e "$HOME/.agentrc/.framework-installed" ]]; then
+    _install_family_claude_settings "$root/config/family-claude-settings.json" "$HOME/.claude/settings.json" || rc=1
+  fi
+  return "$rc"
+}
+
+# overlay_url_allowed URL MACHINE_TYPE — an employer machine's overlay must
+# never point at the framework owner's GitHub: work data would reach a personal
+# remote. Matches the owner in any URL form (scp-style, https, userinfo).
+OWNER_GITHUB="tsyche"
+overlay_url_allowed() {
+  [[ "$2" == employer ]] || return 0
+  ! printf '%s\n' "$1" | grep -qiE "(^|[:/@])${OWNER_GITHUB}[/@]"
 }
