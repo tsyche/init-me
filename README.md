@@ -78,7 +78,8 @@ it anymore), which in turn runs `dotfile-matrix/bootstrap.sh` for everything els
 (packages, SSH key generation, runtimes, etc.). `setup-all.sh` is also its own
 standalone entry point — safe to re-run directly (`~/Repos/init-me/setup-all.sh`)
 any time you just want to re-sync/re-run setup without repeating the credential
-flow from scratch.
+flow from scratch. On personal machines it also offers to fill in
+`~/.config/agentrc/framework.env` when `~/Repos` already holds something to detect.
 
 Employer-owned and family/other-person machines don't get the full set above — both are meant to hold less of *your* personal material, just less of it:
 

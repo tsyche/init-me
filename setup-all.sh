@@ -376,7 +376,12 @@ elif [[ "$MACHINE_TYPE" == "family" ]]; then
   _install_family_claude_settings "$REPOS_DIR/init-me/config/family-claude-settings.json" "$HOME/.claude/settings.json" ||
     warn "Could not install the family baseline Claude Code settings."
 else
-  info "Step 5: agentrc (no setup needed, already in place)"
+  info "Step 5: agentrc (already in place); checking framework.env..."
+  # Personal machines only. Asks only if ~/Repos already holds something to
+  # detect; on a fresh machine the session-start notice picks it up later.
+  if [[ -x "$HOME/.agentrc/scripts/framework-env.sh" ]]; then
+    "$HOME/.agentrc/scripts/framework-env.sh" || warn "framework-env.sh failed; run it again later."
+  fi
 fi
 
 ## DONE ##
