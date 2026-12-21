@@ -626,47 +626,6 @@ if [[ -f "$HOME/.ssh/config" ]] && grep -q "Include.*dotfile-matrix" "$HOME/.ssh
   fi
 fi
 
-## FAMILY SKILLS ALLOWLIST ##
-
-# Family/other-person machines get ONLY these agentrc skills/scripts, never a
-# wholesale copy: agentrc also holds job-search skills, trackers and project
-# state that must not land on someone else's disk. Add a name here to ship it.
-FAMILY_SKILLS=(
-  audit-docs audit-workflow commit-message consolidate-docs find-skills
-  investigate-first lean-build make-to-just pr-summary safe-refactor
-  surgical-patch verify-and-stop
-  caveman caveman-commit caveman-compress caveman-explore caveman-help
-  caveman-review cavecrew
-)
-FAMILY_SCRIPTS=(
-  audit-check.sh audit-last.sh record-audit.sh caveman-trim.sh
-)
-
-# _install_agentrc_light SRC DEST — copy only allowlisted skills/scripts from
-# a throwaway agentrc clone. Names missing from the clone are reported and
-# skipped; a failed copy returns 1 so the caller can warn (never a silent
-# half-install).
-_install_agentrc_light() {
-  local src="$1" dest="$2" item rc=0
-  [[ -d "$src/.claude" ]] && src="$src/.claude"
-  mkdir -p "$dest/skills" "$dest/scripts"
-  for item in "${FAMILY_SKILLS[@]}"; do
-    if [[ -d "$src/skills/$item" ]]; then
-      cp -a "$src/skills/$item" "$dest/skills/" || rc=1
-    else
-      info "WARNING: skills/$item not found in agentrc — skipped."
-    fi
-  done
-  for item in "${FAMILY_SCRIPTS[@]}"; do
-    if [[ -f "$src/scripts/$item" ]]; then
-      cp -a "$src/scripts/$item" "$dest/scripts/" || rc=1
-    else
-      info "WARNING: scripts/$item not found in agentrc — skipped."
-    fi
-  done
-  return "$rc"
-}
-
 ## CLONE REPOS ##
 
 mkdir -p "$REPOS_DIR"
@@ -690,10 +649,14 @@ for repo in "${PRIVATE_REPOS[@]}"; do
       # means re-running the copy, not `git pull` — see scriptorium's
       # refresh script.
       read -r -p "Install the custom Claude skills/scripts on this machine? [y/N] " _want_agentrc_light
+      # setup-all.sh (exec'd below) must not ask or copy a second time.
+      export AGENTRC_LIGHT_HANDLED=1
       if [[ "$_want_agentrc_light" =~ ^[Yy]$ ]]; then
         info "Installing skills/scripts only (not a full agentrc clone)..."
         _tmp_agentrc="$(mktemp -d)"
         git clone --quiet --depth=1 "$(_clone_url "$repo")" "$_tmp_agentrc"
+        # shellcheck source=scripts/agentrc-light.sh
+        source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"
         if _install_agentrc_light "$_tmp_agentrc" "$AGENTRC_DEST"; then
           info "Allowlisted skills/scripts installed to $AGENTRC_DEST."
         else

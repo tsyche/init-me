@@ -86,7 +86,7 @@ Employer-owned and family/other-person machines don't get the full set above —
 |---|---|---|---|
 | Personal | Full `$HOME` worktree | Full clone | Full clone |
 | Employer-owned | Skipped — Claude Code itself isn't installed there either | Shallow clone (depth 1) | Shallow clone (depth 1) |
-| Family/other-person | Optional — only the allowlisted skills/scripts (`FAMILY_SKILLS`/`FAMILY_SCRIPTS` in `init.sh`; no git history, memory or plans), prompted at setup | Skipped | Skipped |
+| Family/other-person | Optional — only the allowlisted skills/scripts (`FAMILY_SKILLS`/`FAMILY_SCRIPTS` in `scripts/agentrc-light.sh`; no git history, memory or plans), prompted at setup | Skipped | Skipped |
 
 Family/other-person machines also install family-relevant tools (Syncthing, a personal VPN client, Cryptomator, Steam, SimpleX, etc.) by default rather than excluding them — the opposite default from employer-owned machines. Two more prompts on macOS ask whether to also install other dev tools (devin-desktop, Antigravity, Beekeeper Studio, Bruno, Charles, UTM) and AI coding tools (Claude Code, Codex, Grok Build, OpenCode, Cline); declining either just adds them to `~/.install-exclude.local`, editable anytime.
 

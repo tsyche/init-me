@@ -258,19 +258,22 @@ sync_repo "dotfile-matrix" "$REPOS_DIR/dotfile-matrix"
 # treatment as init.sh — see there for the full rationale.
 if [[ "$MACHINE_TYPE" == "employer" ]]; then
   info "Employer machine — skipping agentrc (Claude Code isn't installed there either)."
+elif [[ "$MACHINE_TYPE" == "family" && -n "${AGENTRC_LIGHT_HANDLED:-}" ]]; then
+  info "Claude skills/scripts already handled by init.sh — not asking again."
 elif [[ "$MACHINE_TYPE" == "family" ]]; then
   read -r -p "Install the custom Claude skills/scripts on this machine? [y/N] " _want_agentrc_light
   if [[ "$_want_agentrc_light" =~ ^[Yy]$ ]]; then
-    info "Installing skills/scripts only (not a full agentrc clone)..."
+    info "Installing allowlisted skills/scripts only (not a full agentrc clone)..."
     _tmp_agentrc="$(mktemp -d)"
     git clone --quiet --depth=1 "$(_clone_url "agentrc")" "$_tmp_agentrc"
-    mkdir -p "$AGENTRC_DEST"
-    _claude_source="$_tmp_agentrc"
-    [[ -d "$_tmp_agentrc/.claude" ]] && _claude_source="$_tmp_agentrc/.claude"
-    cp -a "$_claude_source/skills" "$AGENTRC_DEST/" 2>/dev/null || true
-    cp -a "$_claude_source/scripts" "$AGENTRC_DEST/" 2>/dev/null || true
+    # shellcheck source=scripts/agentrc-light.sh
+    source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"
+    if _install_agentrc_light "$_tmp_agentrc" "$AGENTRC_DEST"; then
+      info "Allowlisted skills/scripts installed to $AGENTRC_DEST."
+    else
+      warn "some skills/scripts failed to copy — install is incomplete."
+    fi
     rm -rf "$_tmp_agentrc"
-    info "skills/scripts installed to $AGENTRC_DEST."
   fi
 else
   set +e

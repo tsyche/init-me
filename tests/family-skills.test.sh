@@ -1,5 +1,5 @@
 #!/bin/bash
-# init.sh's family "light" agentrc install: copies only allowlisted skills and
+# The family "light" agentrc install (init.sh and setup-all.sh): copies only allowlisted skills and
 # scripts, never personal job-search material, git history or memory.
 set -euo pipefail
 
@@ -12,13 +12,9 @@ fail() {
   exit 1
 }
 
-for name in FAMILY_SKILLS FAMILY_SCRIPTS; do
-  eval "$(sed -n "/^$name=(\$/,/^)\$/p" "$ROOT/init.sh")"
-done
-fn="$(sed -n '/^_install_agentrc_light() {$/,/^}$/p' "$ROOT/init.sh")"
-[[ -n "$fn" && ${#FAMILY_SKILLS[@]} -gt 0 ]] || fail "allowlist or function not found in init.sh"
-eval "$fn"
-info() { echo "$*"; }
+# shellcheck source=scripts/agentrc-light.sh
+source "$ROOT/scripts/agentrc-light.sh"
+[[ ${#FAMILY_SKILLS[@]} -gt 0 ]] || fail "allowlist empty"
 
 # Fake agentrc clone, in the real layout (.claude/ inside the repo).
 src="$T/src"
@@ -59,9 +55,13 @@ if [[ "$(id -u)" != 0 ]]; then
   [[ "$rc" != 0 ]] || fail "copy failure swallowed"
 fi
 
+# Both entry points use the shared function; neither copies wholesale, and
+# setup-all.sh skips its own prompt when init.sh already asked.
 # shellcheck disable=SC2016  # literal $ in the patterns
-# init.sh uses the function instead of a wholesale copy.
-grep -q '_install_agentrc_light "\$_tmp_agentrc"' "$ROOT/init.sh" || fail "init.sh never calls it"
-# shellcheck disable=SC2016  # literal $ in the pattern
-! grep -q 'cp -a "\$_claude_source/skills"' "$ROOT/init.sh" || fail "wholesale copy still present"
+for f in init.sh setup-all.sh; do
+  grep -q 'source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"' "$ROOT/$f" || fail "$f does not use agentrc-light.sh"
+  ! grep -qE 'cp -a "?\$_claude_source/(skills|scripts)' "$ROOT/$f" || fail "$f still copies wholesale"
+done
+grep -q '^      export AGENTRC_LIGHT_HANDLED=1$' "$ROOT/init.sh" || fail "init.sh does not mark the prompt handled"
+grep -q 'AGENTRC_LIGHT_HANDLED:-' "$ROOT/setup-all.sh" || fail "setup-all.sh asks again"
 echo "ok"
