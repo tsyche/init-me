@@ -450,7 +450,9 @@ shopt -s nullglob
 _bootstrap_key_candidates=("$HOME/.ssh/id_${_bootstrap_key_host}_"[0-9]*)
 shopt -u nullglob
 _existing_bootstrap_key=""
-for _candidate in "${_bootstrap_key_candidates[@]}"; do
+# The ${a[@]+...} form: bash 3.2 (macOS /bin/bash) calls an empty array
+# unbound under set -u, the normal case on a fresh machine (VM 2026-12-22).
+for _candidate in ${_bootstrap_key_candidates[@]+"${_bootstrap_key_candidates[@]}"}; do
   [[ "$_candidate" == *.pub ]] && continue
   _existing_bootstrap_key="$_candidate"
   break
