@@ -267,10 +267,10 @@ sync_repo "dotfile-matrix" "$REPOS_DIR/dotfile-matrix"
 # never get it: they are offered the agent framework instead (the exported
 # agentrc-framework repo plus a local overlay, scripts/framework-install.sh).
 # Asked here so the answer is in before the long bootstrap; installed at Step
-# 5, once bootstrap.sh has brought jq.
+# 4, once bootstrap.sh has brought jq.
+# shellcheck source=scripts/agentrc-light.sh
+source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"
 if [[ "$MACHINE_TYPE" == "employer" || "$MACHINE_TYPE" == "family" ]]; then
-  # shellcheck source=scripts/agentrc-light.sh
-  source "$REPOS_DIR/init-me/scripts/agentrc-light.sh"
   _framework_ask
 else
   set +e
@@ -342,41 +342,27 @@ else
   ln -s "$REPOS_DIR/scriptorium/scripts" "$HOME/Scripts"
 fi
 
-# ~/.agents/skills: symlink to agentrc's skills dir if present. Several
-# non-Claude agent tools (VS Code Copilot, others following the
-# agentskills.io open SKILL.md format) look in ~/.agents/skills as one of
-# their discovery paths — this makes the same skills visible there for free
-# instead of duplicating them. No-op if agentrc wasn't installed (employer
-# machines, or family machines that declined the light install).
-if [[ -L "$HOME/.agents/skills" ]]; then
-  info "Step 4: ~/.agents/skills already symlinked, skipping"
-elif [[ -e "$HOME/.agents/skills" ]]; then
-  # shellcheck disable=SC2088
-  warn "~/.agents/skills exists but is not a symlink — skipping to avoid overwriting"
-elif [[ -d "$AGENTRC_DEST/skills" ]]; then
-  info "Step 4: Symlinking ~/.agents/skills → $AGENTRC_DEST/skills..."
-  mkdir -p "$HOME/.agents"
-  ln -s "$AGENTRC_DEST/skills" "$HOME/.agents/skills"
-else
-  info "Step 4: ~/.agents/skills (no $AGENTRC_DEST/skills, skipping)"
-fi
-
 # agentrc: no setup needed (it's just configs, auto-loaded from ~/.claude)
 if [[ "$MACHINE_TYPE" == "employer" || "$MACHINE_TYPE" == "family" ]]; then
-  info "Step 5: agent framework (${AGENTRC_FRAMEWORK:-no})..."
+  info "Step 4: agent framework (${AGENTRC_FRAMEWORK:-no})..."
   # A family machine without the framework still gets the baseline settings,
   # even if Claude Code was declined, so the protections are in place if it is
   # added later. The installer adds the skillup alias itself.
   _framework_setup "$REPOS_DIR/init-me" ||
     warn "Agent framework setup incomplete; rerun scripts/framework-install.sh (or skillup) later."
 else
-  info "Step 5: agentrc (already in place); checking framework.env..."
+  info "Step 4: agentrc (already in place); checking framework.env..."
   # Personal machines only. Asks only if ~/Repos already holds something to
   # detect; on a fresh machine the session-start notice picks it up later.
   if [[ -x "$HOME/.agentrc/scripts/framework-env.sh" ]]; then
     "$HOME/.agentrc/scripts/framework-env.sh" || warn "framework-env.sh failed; run it again later."
   fi
 fi
+
+# ~/.agents/skills: the same skills for non-Claude agent tools. After Step 4,
+# which is what puts them in place on family/employer machines.
+info "Step 5: ~/.agents/skills..."
+_link_agents_skills "$AGENTRC_DEST"
 
 ## DONE ##
 
@@ -432,3 +418,5 @@ info "  2. Configure machine-specific settings: edit ~/.zshrc.local and ~/.gitco
 if [[ -d "$AGENTRC_DEST/skills/system-cleanup" ]]; then
   info "  3. Run /system-cleanup anytime to audit disk usage"
 fi
+# Very last, so its prompt (or the command to run later) is what stays on screen.
+_trusted_review

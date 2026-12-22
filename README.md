@@ -94,7 +94,7 @@ Family/other-person machines also install family-relevant tools (Syncthing, a pe
 ### Agent framework (family and employer machines)
 
 `setup-all.sh` asks once, before bootstrap, whether to install the agent
-framework, and installs it at Step 5 with `scripts/framework-install.sh`:
+framework, and installs it at Step 4 with `scripts/framework-install.sh`:
 
 - **Framework:** the `agentrc-framework` repo (exported from `agentrc`; no
   memory, plans or personal settings), cloned to
@@ -108,6 +108,9 @@ framework, and installs it at Step 5 with `scripts/framework-install.sh`:
   edited or deleted on the machine is replaced only after a yes, with a backup
   in `~/.agentrc/backup/<timestamp>/`. An old skills-only install
   (`~/.claude/.agentrc-light-installed`) is migrated on the first run.
+- **Trusted copies:** hooks run reviewed, read-only copies of their scripts.
+  `setup-all.sh` ends by showing the diff and asking to install them; if you
+  decline, its last line is the review command to run later.
 
 ## Migrating a legacy personal machine
 

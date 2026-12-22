@@ -18,7 +18,8 @@
 #
 # Env: MACHINE_TYPE (family|employer; else remembered or asked), FRAMEWORK_URL,
 # FRAMEWORK_DIR, OVERLAY_URL (blank = local only; unset = ask).
-# FRAMEWORK_SKIP_TRUSTED=1 skips the trusted-copies check (tests).
+# FRAMEWORK_SKIP_TRUSTED=1 skips the trusted-copies hint (tests, and setup-all.sh,
+# which runs the review itself at the end).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

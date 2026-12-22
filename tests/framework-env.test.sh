@@ -8,9 +8,9 @@ T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-# Run the real Step 5 block with stubs for everything around it.
+# Run the real Step 4 block with stubs for everything around it.
 step="$(sed -n '/^# agentrc: no setup needed/,/^fi$/p' "$ROOT/setup-all.sh")"
-[[ "$step" == *framework-env.sh* ]] || fail "Step 5 does not run framework-env.sh"
+[[ "$step" == *framework-env.sh* ]] || fail "Step 4 does not run framework-env.sh"
 mkdir -p "$T/home/.agentrc/scripts" "$T/Repos/init-me/scripts"
 # shellcheck disable=SC2016
 printf '#!/bin/bash\ntouch "$HOME/ran"\nexit "${STUB_RC:-0}"\n' > "$T/home/.agentrc/scripts/framework-env.sh"

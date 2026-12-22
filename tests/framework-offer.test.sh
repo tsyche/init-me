@@ -1,6 +1,6 @@
 #!/bin/bash
 # setup-all.sh offers the agent framework to family AND employer machines: asked
-# once up front, installed at Step 5 (after bootstrap.sh, which brings jq).
+# once up front, installed at Step 4 (after bootstrap.sh, which brings jq).
 # A family machine without the framework still gets the baseline settings.json.
 set -euo pipefail
 

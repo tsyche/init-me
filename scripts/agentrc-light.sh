@@ -160,12 +160,60 @@ _framework_ask() {
 _framework_setup() {
   local root="$1" rc=0
   if [[ "${AGENTRC_FRAMEWORK:-no}" == yes ]]; then
-    MACHINE_TYPE="$MACHINE_TYPE" "$root/scripts/framework-install.sh" || rc=$?
+    # setup-all.sh runs the trusted-copies review itself, last (_trusted_review).
+    FRAMEWORK_SKIP_TRUSTED=1 MACHINE_TYPE="$MACHINE_TYPE" "$root/scripts/framework-install.sh" || rc=$?
   fi
   if [[ "$MACHINE_TYPE" == family && ! -e "$HOME/.agentrc/.framework-installed" ]]; then
     _install_family_claude_settings "$root/config/family-claude-settings.json" "$HOME/.claude/settings.json" || rc=1
   fi
   return "$rc"
+}
+
+# _link_agents_skills AGENTRC_DEST — link ~/.agents/skills to its skills dir,
+# where non-Claude tools following the agentskills.io SKILL.md format look.
+# Runs after the framework install: before it, framework machines have no skills
+# yet and never got the link (VM test 2026-12-21).
+# shellcheck disable=SC2088  # literal ~ in messages
+_link_agents_skills() {
+  local dest="$1"
+  if [[ -L "$HOME/.agents/skills" ]]; then
+    info "~/.agents/skills already symlinked, skipping"
+  elif [[ -e "$HOME/.agents/skills" ]]; then
+    warn "~/.agents/skills exists but is not a symlink — skipping to avoid overwriting"
+  elif [[ -d "$dest/skills" ]]; then
+    info "Symlinking ~/.agents/skills → $dest/skills..."
+    mkdir -p "$HOME/.agents"
+    ln -s "$dest/skills" "$HOME/.agents/skills"
+  else
+    info "~/.agents/skills (no $dest/skills, skipping)"
+  fi
+}
+
+# _trusted_review — setup-all.sh's last step on framework machines: bootstrap
+# installed the trusted copies before the framework existed, so its hook
+# scripts are stale now. Shows the review, applies its token on a yes, and
+# otherwise ends with the command to run later.
+_trusted_review() {
+  [[ "${MACHINE_TYPE:-}" == family || "${MACHINE_TYPE:-}" == employer ]] || return 0
+  [[ -e "$HOME/.agentrc/.framework-installed" ]] || return 0
+  local ti="$HOME/.local/libexec/agent-trusted/trusted-install.sh" review rc=0 token answer=""
+  [[ -x "$ti" ]] || ti="$HOME/Repos/dotfile-matrix/scripts/trusted-install.sh"
+  [[ -x "$ti" ]] || return 0
+  info ""
+  info "Trusted copies: hooks run reviewed, read-only copies of their scripts."
+  review="$("$ti" 2>&1)" || rc=$?
+  printf '%s\n' "$review"
+  ((rc != 0)) || return 0
+  token="$(printf '%s\n' "$review" | sed -n 's/.*--apply \([0-9a-f]\{12\}\)$/\1/p' | tail -1)"
+  if [[ -n "$token" ]]; then
+    read -r -p "Install these reviewed copies? [y/N] " answer || answer=""
+    if [[ "$answer" =~ ^[Yy]$ ]] && "$ti" --apply "$token"; then
+      info "Trusted copies installed."
+      return 0
+    fi
+  fi
+  warn "Trusted copies not installed."
+  info "Review and install later: $ti"
 }
 
 # overlay_url_allowed URL MACHINE_TYPE — an employer machine's overlay must
