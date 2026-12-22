@@ -4,6 +4,9 @@
 # (VM test 2026-12-21). y applies the shown token; anything else leaves the
 # exact command to run as the very last line.
 set -euo pipefail
+# Under /bin/bash, as setup-all.sh runs: on macOS that is bash 3.2, whose ERR
+# trap fires in command substitutions where bash 5's does not.
+[[ -n "${TRUSTED_REVIEW_REEXEC:-}" || ! -x /bin/bash ]] || TRUSTED_REVIEW_REEXEC=1 exec /bin/bash "$0" "$@"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 T="$(mktemp -d)"
@@ -37,8 +40,12 @@ exit 1
 STUB
   chmod +x "$TI"
 }
-review() { # ANSWER [MACHINE_TYPE]
-  out="$(HOME="$H" MACHINE_TYPE="${2:-family}" _trusted_review 2>&1 <<<"$1")" || fail "review errored"
+review() { # ANSWER [MACHINE_TYPE] — under setup-all.sh's errtrace + ERR trap,
+  # which also fires in command substitutions: a stale review (exit 1) printed
+  # "ERROR: died" there though the run went on (VM test 2026-12-22).
+  out="$(set -E; trap 'echo "TRAP: died running $BASH_COMMAND"' ERR
+    HOME="$H" MACHINE_TYPE="${2:-family}" _trusted_review 2>&1 <<<"$1")" || fail "review errored"
+  [[ "$out" != *"TRAP: died"* ]] || fail "ERR trap fired"
 }
 last() { printf '%s\n' "$out" | tail -1; }
 

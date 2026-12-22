@@ -201,7 +201,9 @@ _trusted_review() {
   [[ -x "$ti" ]] || return 0
   info ""
   info "Trusted copies: hooks run reviewed, read-only copies of their scripts."
-  review="$("$ti" 2>&1)" || rc=$?
+  # `|| exit` inside: bash 3.2 runs setup-all's ERR trap in a command
+  # substitution, so a bare failing "$ti" printed "ERROR: died" (VM 2026-12-22).
+  review="$("$ti" 2>&1 || exit $?)" || rc=$?
   printf '%s\n' "$review"
   ((rc != 0)) || return 0
   token="$(printf '%s\n' "$review" | sed -n 's/.*--apply \([0-9a-f]\{12\}\)$/\1/p' | tail -1)"
