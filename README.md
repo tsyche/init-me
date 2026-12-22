@@ -103,6 +103,9 @@ framework, and installs it at Step 4 with `scripts/framework-install.sh`:
 - **Overlay:** `~/.agentrc/.git` with `$HOME` as worktree, holding this
   person's own config. Local only, or pushed to a remote they choose; an
   employer overlay may never point at the framework owner's GitHub.
+- **Personal rules:** `~/.claude/CLAUDE.personal.md` is started from the
+  framework's `CLAUDE.personal.example.md` if missing; an existing one is
+  never overwritten.
 - **Updates:** run `skillup` (alias added to `~/.zshrc.local`, listed in
   `helpme`). Incoming commits are shown before they are applied, and a file
   edited or deleted on the machine is replaced only after a yes, with a backup
