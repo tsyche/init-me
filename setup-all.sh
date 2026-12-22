@@ -44,6 +44,23 @@ info()  { echo "[setup-all] $*"; }
 warn()  { echo "[setup-all] WARNING: $*" >&2; }
 die()   { echo "[setup-all] ERROR: $*" >&2; exit 1; }
 
+# Points git at the PAT for this run through GIT_CONFIG_* environment variables
+# (git 2.31+), inherited by setup-all.sh, bootstrap.sh and mise. Never
+# `git config --global`: on a re-run ~/.gitconfig is a symlink to a read-only
+# trusted copy, and writing it killed the run (VM test 2026-12-22). Nothing
+# lands on disk either way. Entry 0 is an empty helper, which resets the list:
+# macOS ships credential.helper=osxkeychain in the SYSTEM gitconfig, which would
+# write the PAT into the login Keychain permanently. Entry 1 reads
+# $GITHUB_TOKEN at call time (single-quoted), so the value is never stored.
+# Keep identical in init.sh and setup-all.sh (tests/token-helper.test.sh).
+use_token_credential_helper() {
+  export GIT_CONFIG_COUNT=2
+  export GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=""
+  export GIT_CONFIG_KEY_1=credential.helper
+  # shellcheck disable=SC2016
+  export GIT_CONFIG_VALUE_1='!f() { test "$1" = get && printf "username=%s\npassword=%s\n" "${GITHUB_USER:-tsyche}" "${GITHUB_TOKEN}"; }; f'
+}
+
 ## MACHINE TYPE ##
 
 # Inherited from init.sh's handoff when run that way; asks for itself when
@@ -77,12 +94,9 @@ if [[ "$MACHINE_TYPE" == "employer" || "$MACHINE_TYPE" == "family" ]]; then
     info "Reusing the GitHub token already entered in init.sh — no second prompt."
   else
     # Standalone run (this script is also a documented entry point), so no
-    # token has been collected yet. Reset the helper list first: an empty
-    # value drops macOS's system-level osxkeychain, which would otherwise
-    # persist the PAT into the login Keychain permanently. Then prompt once,
-    # using the same env-backed helper as init.sh so the token covers the
-    # GitHub API (mise runtimes, release binaries) too, not just cloning.
-    git config --global --replace-all credential.helper ""
+    # token has been collected yet. Prompt once, using the same env-backed
+    # helper as init.sh so the token covers the GitHub API (mise runtimes,
+    # release binaries) too, not just cloning.
     echo ""
     echo "Paste your GitHub Personal Access Token (input hidden)."
     _xtrace_was_on=""
@@ -92,9 +106,7 @@ if [[ "$MACHINE_TYPE" == "employer" || "$MACHINE_TYPE" == "family" ]]; then
     [[ -n "$GITHUB_TOKEN" ]] || die "No token entered — can't clone private repos on this machine type."
     export GITHUB_TOKEN
     export GH_TOKEN="$GITHUB_TOKEN"
-    # shellcheck disable=SC2016
-    git config --global --add credential.helper \
-      '!f() { test "$1" = get && printf "username=%s\npassword=%s\n" "${GITHUB_USER:-tsyche}" "${GITHUB_TOKEN}"; }; f'
+    use_token_credential_helper
     [[ -n "$_xtrace_was_on" ]] && set -x
     info "Token accepted — covers git, mise, and release-binary downloads for this run."
   fi
@@ -373,7 +385,10 @@ _link_agents_skills "$AGENTRC_DEST"
 purge_github_credentials() {
   [[ "$MACHINE_TYPE" == "employer" || "$MACHINE_TYPE" == "family" ]] || return 0
   unset GITHUB_TOKEN GH_TOKEN
+  unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0 GIT_CONFIG_KEY_1 GIT_CONFIG_VALUE_1
   git credential-cache exit 2>/dev/null || true
+  # Machines set up before the helper moved to the environment kept it in
+  # ~/.gitconfig; harmless (and ignored) when that file is read-only.
   git config --global --unset-all credential.helper 2>/dev/null || true
   # Belt-and-braces on macOS: any run from before the osxkeychain override
   # already persisted the PAT into the login Keychain, and unsetting the

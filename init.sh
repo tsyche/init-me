@@ -113,8 +113,25 @@ die()   { echo "[init-me] ERROR: $*" >&2; exit 1; }
 #   - `read -s` keeps it off the screen AND out of the tee'd log
 #   - xtrace is force-disabled around the read, then restored — a run started
 #     with `bash -x` would otherwise print the token straight into the log
-#   - the git helper below stores only the NAME of the variable in
-#     ~/.gitconfig, never its value
+#   - the git helper (use_token_credential_helper) lives in the environment
+#     and names the variable, never its value
+# Points git at the PAT for this run through GIT_CONFIG_* environment variables
+# (git 2.31+), inherited by setup-all.sh, bootstrap.sh and mise. Never
+# `git config --global`: on a re-run ~/.gitconfig is a symlink to a read-only
+# trusted copy, and writing it killed the run (VM test 2026-12-22). Nothing
+# lands on disk either way. Entry 0 is an empty helper, which resets the list:
+# macOS ships credential.helper=osxkeychain in the SYSTEM gitconfig, which would
+# write the PAT into the login Keychain permanently. Entry 1 reads
+# $GITHUB_TOKEN at call time (single-quoted), so the value is never stored.
+# Keep identical in init.sh and setup-all.sh (tests/token-helper.test.sh).
+use_token_credential_helper() {
+  export GIT_CONFIG_COUNT=2
+  export GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=""
+  export GIT_CONFIG_KEY_1=credential.helper
+  # shellcheck disable=SC2016
+  export GIT_CONFIG_VALUE_1='!f() { test "$1" = get && printf "username=%s\npassword=%s\n" "${GITHUB_USER:-tsyche}" "${GITHUB_TOKEN}"; }; f'
+}
+
 prompt_for_pat() {
   local _xtrace_was_on=""
   case "$-" in *x*) _xtrace_was_on=1; set +x ;; esac
@@ -135,12 +152,7 @@ prompt_for_pat() {
   export GH_TOKEN="$GITHUB_TOKEN"
 
   # Feed git from the environment rather than caching the secret anywhere.
-  # Single-quoted on purpose so $GITHUB_TOKEN is expanded by the helper at
-  # call time, NOT by this script when writing the config — the value must
-  # never land in ~/.gitconfig.
-  # shellcheck disable=SC2016
-  git config --global --add credential.helper \
-    '!f() { test "$1" = get && printf "username=%s\npassword=%s\n" "${GITHUB_USER:-tsyche}" "${GITHUB_TOKEN}"; }; f'
+  use_token_credential_helper
 
   [[ -n "$_xtrace_was_on" ]] && set -x
   info "Token accepted — it now covers git, mise, and release-binary downloads for this run."
@@ -149,8 +161,8 @@ prompt_for_pat() {
 # Builds the clone URL for $1 (repo name) — SSH for personal machines
 # (existing behavior, tied to your own GitHub identity), HTTPS with the
 # username embedded for employer-owned AND family/other-person machines, so
-# git only prompts for the PAT itself, not username too. The
-# credential.helper cache set up below keeps that PAT in memory only for the
+# git only prompts for the PAT itself, not username too. The env-backed
+# helper (use_token_credential_helper) keeps that PAT in memory only for the
 # rest of this run — never written to disk. Family machines use this same
 # mechanism for the initial clone regardless of whether they later opt into
 # gh/glab CLI for the actual user's own accounts (that's a separate,
@@ -562,14 +574,8 @@ elif [[ "$MACHINE_TYPE" == "employer" ]]; then
   # that needs it is done, rather than leaving it to expire on its own.
   info "Employer machine — using a GitHub Personal Access Token over HTTPS instead of gh CLI/SSH keys."
   info "Enter it once below; it covers cloning AND the GitHub-API downloads later (mise runtimes, release binaries), then is purged."
-  # macOS ships `credential.helper=osxkeychain` in the SYSTEM gitconfig
-  # (/Library/Developer/CommandLineTools/usr/share/git-core/gitconfig), which
-  # writes the PAT into the login Keychain permanently — exactly what this
-  # machine type must never do, and it survived every earlier cleanup because
-  # those only touched --global. git treats credential.helper as a cumulative
-  # list, and an empty value RESETS that list, dropping the inherited
-  # osxkeychain entry; only the helper added below then applies.
-  git config --global --replace-all credential.helper ""
+  # prompt_for_pat also drops macOS's system osxkeychain helper, which would
+  # keep the PAT in the login Keychain (see use_token_credential_helper).
   prompt_for_pat
 else
   # Family/other person's machine: the initial clone below uses the same
@@ -584,7 +590,6 @@ else
   info "Family/other-person machine — cloning with your own PAT over HTTPS (same as employer machines)."
   # Same osxkeychain override and single-entry token flow as the employer
   # path above — see prompt_for_pat for why.
-  git config --global --replace-all credential.helper ""
   prompt_for_pat
 
   read -r -p "Set up gh (GitHub CLI) on this machine, for its own GitHub account? [y/N] " _want_gh
