@@ -595,6 +595,8 @@ else
   prompt_for_pat
 
   read -r -p "Set up gh (GitHub CLI) on this machine, for its own GitHub account? [y/N] " _want_gh
+  # bootstrap.sh reads this: without it, the Brewfile installs gh after a No.
+  export WANT_GH="${_want_gh:-n}"
   if [[ "$_want_gh" =~ ^[Yy]$ ]]; then
     if ! command -v gh &>/dev/null; then
       info "Installing gh CLI..."
@@ -609,6 +611,7 @@ else
   fi
 
   read -r -p "Set up glab (GitLab CLI) on this machine, for its own GitLab account? [y/N] " _want_glab
+  export WANT_GLAB="${_want_glab:-n}"
   if [[ "$_want_glab" =~ ^[Yy]$ ]]; then
     if ! command -v glab &>/dev/null; then
       info "Installing glab CLI..."

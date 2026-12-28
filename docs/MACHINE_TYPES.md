@@ -89,12 +89,11 @@ Every machine starts from the same package lists in `dotfile-matrix`. Personal m
 
 | Package | Employer | Family on macOS | Family on Linux |
 |---|---|---|---|
-| Claude Code | Yes | Asked | Yes |
-| Codex | Yes | Asked | No |
-| Cline | No | Asked | No |
-| Grok Build, OpenCode, Pi | No | Asked | Yes |
+| Claude Code, Codex | Yes | Asked | Asked |
+| Cline, Grok Build, OpenCode, Pi | No | Asked | Asked |
 | Antigravity CLI | No | Asked | Not in the Linux list |
 | Goose CLI, Block Buzz | No | No | No |
+| `gh`, `glab` | No | Asked | Asked |
 | Devin Desktop | No | Asked | Not in the Linux list |
 | Beekeeper Studio, Bruno, Charles, UTM | Yes, macOS only | Asked | Not in the Linux list |
 | Cryptomator, Delta Chat, RustDesk, Syncthing, Tailscale | No | Yes | Yes |
@@ -115,10 +114,3 @@ In this table, "Asked" always defaults to No. Declining the framework does not s
 | Nightly package updates (macOS) | Yes | Yes | Yes |
 | Maintenance job and phone alerts (macOS) | Yes, own topic | No | Yes, separate topic |
 | hookline (phone approvals) | Reminder to install it | No | No |
-
-## Known gaps
-
-These are what the scripts do today, not decisions:
-
-- **Family on Linux:** AI tools are meant to be opt-in, but only Codex and Cline are excluded. Claude Code, Grok Build, OpenCode and Pi install without a question.
-- **`gh` and `glab` on macOS:** `init.sh` skips or asks about them, but the Brewfile installs both on every machine type.
