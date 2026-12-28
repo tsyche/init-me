@@ -75,7 +75,7 @@ A skill arrives only if it is in one of the lists in [`scripts/agentrc-light.sh`
 
 - **When it asks:** a setup run asks every question again, with the last answer as the default. `skillup` asks only about new groups; `skillup --skills` asks about all of them.
 - **Answering no** removes the skill. One edited on that machine goes only after a second yes, and a backup is kept. Ideas, logs and plans always stay.
-- **Not in the export yet:** `deeper`, `idea-vet` and `ship-plan`. Their questions appear after the next export; the `ship-plan` guard then runs only from the trusted copies, so the skill refuses to work until the trusted-copies review is accepted.
+- **`ship-plan` guard:** it runs only from the trusted copies, so the skill refuses to work until the trusted-copies review is accepted.
 
 **In the framework, installed on neither:**
 
