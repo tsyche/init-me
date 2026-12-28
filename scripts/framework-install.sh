@@ -81,6 +81,7 @@ command -v jq >/dev/null || die "jq is required (brew install jq)."
 
 ## 1. FRAMEWORK ##
 
+own_key="" # not GIT_SSH_COMMAND: the user may have set that already
 case "$FRAMEWORK_URL" in
   git@* | ssh://*)
     mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
@@ -91,13 +92,14 @@ case "$FRAMEWORK_URL" in
     # GitHub's published host key, pinned: a first connection never trusts blindly.
     install -m 644 "$ROOT/config/github_known_hosts" "$KNOWN_HOSTS"
     export GIT_SSH_COMMAND="ssh -i '$KEY' -o IdentitiesOnly=yes -o UserKnownHostsFile='$KNOWN_HOSTS' -o StrictHostKeyChecking=yes"
+    own_key=1
     ;;
 esac
 export GIT_TERMINAL_PROMPT=0
 
 reachable() { git ls-remote -q "$FRAMEWORK_URL" HEAD >/dev/null 2>&1; }
 if ! reachable; then
-  [[ -n "${GIT_SSH_COMMAND:-}" ]] || die "Could not reach $FRAMEWORK_URL."
+  [[ -n "$own_key" ]] || die "Could not reach $FRAMEWORK_URL."
   repo="${FRAMEWORK_URL#*:}"
   repo="${repo%.git}"
   echo ""
@@ -118,7 +120,7 @@ if [[ ! -d "$FRAMEWORK_DIR/.git" ]]; then
   [[ ! -e "$FRAMEWORK_DIR" ]] || die "$FRAMEWORK_DIR exists but is not a git clone; move it away first."
   mkdir -p "$(dirname "$FRAMEWORK_DIR")"
   git clone -q "$FRAMEWORK_URL" "$FRAMEWORK_DIR"
-  [[ -z "${GIT_SSH_COMMAND:-}" ]] || fw config core.sshCommand "$GIT_SSH_COMMAND"
+  [[ -z "$own_key" ]] || fw config core.sshCommand "$GIT_SSH_COMMAND"
   info "Framework: $(fw log -1 --format='%h %s (%cr)')"
 else
   [[ -z "$(fw status --porcelain)" ]] ||

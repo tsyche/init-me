@@ -14,7 +14,7 @@ fail() { echo "FAIL: $*"$'\n'"$out" >&2; exit 1; }
 
 printf '[user]\n\tname = t\n\temail = t@example.com\n[init]\n\tdefaultBranch = main\n' >"$T/gitconfig"
 export GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_NOSYSTEM=1
-unset MACHINE_TYPE SKILLUP_TOKEN GITHUB_TOKEN GH_TOKEN
+unset MACHINE_TYPE SKILLUP_TOKEN GITHUB_TOKEN GH_TOKEN GIT_SSH_COMMAND
 ALL="dotfile-matrix configgy-smalls scriptorium untapped"
 
 # A git that logs each call and whether the token was in its environment. For a
@@ -156,9 +156,11 @@ grep -q '^alias skillup=' "$H/.zshrc.local" || fail "no skillup alias"
 
 home fwfail family
 publish dotfile-matrix v3
-export FRAMEWORK_URL="$T/missing.git"
-! run $'q\ntok123\ny' "$ROOT/update-skills.sh" --all || fail "a failed framework update reported success"
-unset FRAMEWORK_URL
+# The user's own GIT_SSH_COMMAND must not bring up the deploy key prompt, which
+# would swallow the token.
+export FRAMEWORK_URL="$T/missing.git" GIT_SSH_COMMAND=false
+! run $'tok123\ny' "$ROOT/update-skills.sh" --all || fail "a failed framework update reported success"
+unset FRAMEWORK_URL GIT_SSH_COMMAND
 [[ "$out" == *"framework update failed"* ]] || fail "framework failure not reported"
 at dotfile-matrix v3
 
