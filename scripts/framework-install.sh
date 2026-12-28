@@ -3,14 +3,17 @@
 # agentrc's export-framework.sh) on a family or employer machine, plus this
 # person's own overlay repo. Personal machines run the full agentrc instead.
 #
-# Usage: framework-install.sh   (rerun to update; `skillup` runs it)
+# Usage: framework-install.sh [--skills]   (rerun to update; `skillup` runs it)
+#   --skills  ask about every optional skill again, not only new ones
 #
 # In order:
 #   1. clone or fetch the framework with a read-only deploy key; an update shows
 #      the incoming commits and applies them only after a yes
 #   2. set up the overlay: ~/.agentrc/.git with $HOME as worktree, tracking only
 #      the allowlist in info/exclude; local-only, or cloned from another machine
-#   3. install framework files: FAMILY_SKILLS plus everything else in the export.
+#   3. install framework files: the skills for this machine type (agentrc-light.sh)
+#      plus everything else in the export. Optional skills are asked about; the
+#      answers are kept in the overlay's git config, and a no removes the skill.
 #      Anything edited or deleted here is replaced only after a yes (backup kept)
 #   4. migrate an old "light" install and the family baseline settings.json
 #   5. build settings.json and Codex AGENTS.md (agent-config.sh absorb), commit
@@ -18,6 +21,7 @@
 #
 # Env: MACHINE_TYPE (family|employer; else remembered or asked), FRAMEWORK_URL,
 # FRAMEWORK_DIR, OVERLAY_URL (blank = local only; unset = ask).
+# FRAMEWORK_ASK_SKILLS=all does the same as --skills.
 # FRAMEWORK_SKIP_TRUSTED=1 skips the trusted-copies hint (tests, and setup-all.sh,
 # which runs the review itself at the end).
 set -euo pipefail
@@ -45,6 +49,13 @@ fw() { git -C "$FRAMEWORK_DIR" "$@"; }
 
 # shellcheck source=scripts/agentrc-light.sh
 source "$ROOT/scripts/agentrc-light.sh"
+
+ask_skills="${FRAMEWORK_ASK_SKILLS:-new}"
+case "${1:-}" in
+  "") ;;
+  --skills) ask_skills=all ;;
+  *) die "Unknown option '$1' (only --skills)." ;;
+esac
 
 ## MACHINE ##
 
@@ -212,13 +223,49 @@ to_backup() { # ITEM — move $HOME/ITEM into the backup
 # Framework items: the shipped skills, then every other file or link, except
 # root files and git metadata the export carries.
 units=()
-for s in "${FAMILY_SKILLS[@]}"; do
+skills="$(machine_skills "$type")"
+
+# ask_group ID DEFAULT QUESTION INSTALLED — set choice to yes or no. A saved
+# answer stands unless all questions are asked, and is then the default.
+choice=""
+ask_group() {
+  local key="agentrc.skills-$1" def="$2" last hint='[y/N]' note="" answer=""
+  last="$(og config --get "$key" || true)"
+  if [[ -n "$last" && "$ask_skills" != all ]]; then choice="$last"; return 0; fi
+  def="${last:-$def}"
+  [[ "$def" != yes ]] || hint='[Y/n]'
+  [[ -z "$4" ]] || note=" Installed now; no removes it."
+  if read -r -p "[framework] $3$note $hint " answer; then
+    case "$answer" in [Yy]*) choice=yes ;; [Nn]*) choice=no ;; *) choice="$def" ;; esac
+    og config "$key" "$choice"
+  else
+    echo ""
+    choice="$def" # nobody there to answer: not saved, so it is asked next time
+  fi
+}
+for line in "${OPTIONAL_SKILLS[@]}"; do
+  IFS='|' read -r id on_family on_employer names question <<<"$line"
+  default="$on_family"
+  [[ "$type" != employer ]] || default="$on_employer"
+  [[ "$default" != never ]] || continue
+  in_framework="" installed=""
+  for s in $names; do
+    ! exists "$FRAMEWORK_DIR/.claude/skills/$s" || in_framework=1
+    ! exists "$HOME/.claude/skills/$s" || installed=1
+  done
+  # Not exported yet: ask once it is.
+  [[ -n "$in_framework" ]] || continue
+  ask_group "$id" "$default" "$question" "$installed"
+  [[ "$choice" != yes ]] || skills="$skills $names"
+done
+for s in $skills; do
   if exists "$FRAMEWORK_DIR/.claude/skills/$s"; then units+=(".claude/skills/$s"); else warn ".claude/skills/$s is not in the framework, skipped."; fi
 done
 while IFS= read -r -d '' p; do
   p="${p#./}"
   case "$p" in
     .claude/skills/* | */.gitignore | */.gitattributes) continue ;;
+    .claude/agents/ship-*) [[ " $skills " != *" ship-plan "* ]] || units+=("$p") ;;
     */*) units+=("$p") ;;
   esac
 done < <(cd "$FRAMEWORK_DIR" && find . -path ./.git -prune -o \( -type f -o -type l \) -print0)
@@ -307,23 +354,79 @@ for item in "${units[@]}"; do
   fi
 done
 
-# Items the framework dropped: remove this machine's copy only if unedited.
-if [[ -f "$RECORD" ]]; then
-  unit_list="$(printf '%s\n' "${units[@]}")"
-  while read -r hash item; do
-    grep -qxF -- "$item" <<<"$unit_list" && continue
-    if exists "$HOME/$item" && [[ "$(_fw_hash "$HOME" "$item")" == "$hash" ]]; then
+# Installed before, but dropped by the framework or not wanted here: remove this
+# machine's copy. One edited here goes only after a yes, with a backup.
+unit_list="$(printf '%s\n' "${units[@]}")"
+dropped=() # collected first, so the question below doesn't read from the record
+while IFS= read -r item; do
+  grep -qxF -- "$item" <<<"$unit_list" || dropped+=("$item")
+done < <(
+  [[ ! -f "$RECORD" ]] || awk '{ print $2 }' "$RECORD"
+  [[ ! -f "$light_record" ]] || awk '$2 ~ /^skills\// { print ".claude/" $2 }' "$light_record"
+)
+for item in ${dropped[@]+"${dropped[@]}"}; do
+  if exists "$HOME/$item"; then
+    why="no longer in the framework"
+    ! exists "$FRAMEWORK_DIR/$item" || why="not chosen for this machine"
+    now="$(_fw_hash "$HOME" "$item")"
+    was="$(recorded "$item")"
+    [[ -n "$was" ]] || was="$(light_was "$item" "$now")"
+    if [[ "$now" == "$was" ]]; then
       rm -rf "${HOME:?}/$item"
-      info "removed: $item (no longer in the framework)"
-      removed=$((removed + 1))
-    elif exists "$HOME/$item"; then
-      warn "$item is no longer in the framework; kept your edited copy."
+    else
+      warn "$item was edited on this machine ($why)."
+      if exists "$FRAMEWORK_DIR/$item" && confirm "Remove it? A backup is kept."; then
+        to_backup "$item"
+      else
+        info "Kept your edited $item."
+      fi
     fi
-    record "$item"
-  done < <(cat "$RECORD")
-fi
+    if ! exists "$HOME/$item"; then
+      info "removed: $item ($why)"
+      removed=$((removed + 1))
+    fi
+  fi
+  record "$item"
+done
 
 ## 5. SETTINGS AND OVERLAY COMMIT ##
+
+# /idea saves nothing without its inbox and marker line, and /idea triage offers
+# vetting only if the vet log exists. Start both empty; the overlay tracks them
+# from then on.
+starter() { # FILE — write stdin to FILE unless it exists
+  ! exists "$1" || return 0
+  mkdir -p "$(dirname "$1")" && cat >"$1" && info "Started $1"
+}
+if [[ -e "$HOME/.claude/skills/idea/SKILL.md" ]]; then
+  starter "$HOME/.claude/projects/_global/memory/ideas.md" <<'EOF'
+---
+name: ideas-inbox
+description: Raw idea inbox, newest first; captured with /idea, triaged into plans or roadmaps later
+metadata:
+  type: reference
+---
+
+One line each: `- YYYY-MM-DD [where] idea`. `/idea triage` moves an item to a plan, ROADMAP or memory, or drops it.
+
+<!-- new ideas below this line -->
+EOF
+fi
+if [[ -e "$HOME/.claude/skills/idea-vet/SKILL.md" ]]; then
+  starter "$HOME/.claude/plans/ledger/idea-vet-log.md" <<'EOF'
+# Idea vet log
+
+**TL;DR:** Every business idea checked by `/idea-vet`, including skipped ones, so none is researched twice. `/idea triage` adds ideas to "To vet".
+
+## To vet
+
+<!-- new ideas below this line -->
+
+## Vetted
+
+<!-- newest first, in the format from ~/.claude/skills/idea-vet/references/rubric.md -->
+EOF
+fi
 
 live="$HOME/.claude/settings.json"
 if [[ -f "$live" && ! -L "$live" && ! -e "$LAST_BUILD" ]]; then

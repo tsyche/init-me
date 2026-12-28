@@ -19,4 +19,4 @@ Bash bootstrap for a blank macOS/Linux machine (`init.sh`, `setup-all.sh`, `upda
 
 ## Docs
 
-User-facing behavior lives in [README.md](README.md); keep it in step with the scripts (it drifts: `/audit-docs` last ran 2026-11-19). Doc stats history: `docs/ledger/DOC_STATS_HISTORY.md`.
+What each machine type gets lives in [docs/MACHINE_TYPES.md](docs/MACHINE_TYPES.md); update it in the same change as any machine-type rule here or in dotfile-matrix's `bootstrap.sh`. Other user-facing behavior lives in [README.md](README.md); keep it in step with the scripts (it drifts: `/audit-docs` last ran 2026-11-19). Doc stats history: `docs/ledger/DOC_STATS_HISTORY.md`.

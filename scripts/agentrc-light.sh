@@ -7,20 +7,46 @@
 # 2026-12-20.
 # shellcheck disable=SC2034  # arrays are used by the sourcing scripts' tests
 
-# Family/other-person machines get ONLY these agentrc skills/scripts, never a
+# Family and employer machines get ONLY the skills listed here, never a
 # wholesale copy: agentrc also holds job-search skills, trackers and project
-# state that must not land on someone else's disk. Add a name here to ship it.
-FAMILY_SKILLS=(
+# state that must not land on someone else's disk. Every framework skill goes in
+# exactly one of the four lists (tests/skill-decisions.test.sh fails otherwise),
+# and in docs/MACHINE_TYPES.md.
+SHARED_SKILLS=( # family and employer machines, without asking
   audit-docs audit-workflow commit-message consolidate-docs find-skills
   investigate-first lean-build make-to-just pr-summary safe-refactor
   surgical-patch system-cleanup verify-and-stop
   audit-code audit-plans audit-roadmap audit-tests audit-usability audit-ux-e2e
-  drift-check generate-gtg handoff-prompt init-repo migration next-up plan-up
+  drift-check goal-prompt handoff-prompt init-repo migration next-up plan-up
   pr-comments-resolve
-  caveman caveman-commit caveman-compress caveman-explore caveman-help
-  caveman-review cavecrew
   model-tiers.toml # not a skill: read by check-skill-model.py
 )
+FAMILY_ONLY_SKILLS=(idea) # without asking
+# Installed only after a yes, asked by framework-install.sh. One group per line:
+#   id|family|employer|skills|question      family, employer: yes or no (the
+# default answer), or never (not asked, not installed). The answer is saved
+# under the id, so don't rename one.
+OPTIONAL_SKILLS=(
+  "deeper|yes|yes|deeper|Sharpen requests before doing them (/deeper)?"
+  "caveman|yes|yes|caveman caveman-commit caveman-compress caveman-explore caveman-help caveman-review cavecrew|Terse caveman style and its helpers?"
+  "ship-plan|no|no|ship-plan|Build whole plans with an agent team (/ship-plan)? Runs can be costly."
+  "qa-verify|no|yes|qa-verify qa-verify-implement|Track testing on issues and PRs (/qa-verify)? It can post comments there."
+  "treasure-hunt|yes|never|generate-gtg|Treasure hunt maker (/generate-gtg)?"
+  "business-ideas|no|never|idea-vet monetize-up clone-website|Business idea tools (/idea-vet, /monetize-up, /clone-website)?"
+)
+# In the framework, but installed on neither. Skills that log to skill-trust
+# check for it first and skip the logging without it.
+UNSHIPPED_SKILLS=(audit-skills consolidate-skills skill-trust)
+
+# machine_skills TYPE — print the skills TYPE (family|employer) gets without
+# being asked, one per line.
+machine_skills() {
+  case "$1" in
+    family) printf '%s\n' "${SHARED_SKILLS[@]}" "${FAMILY_ONLY_SKILLS[@]}" ;;
+    employer) printf '%s\n' "${SHARED_SKILLS[@]}" ;;
+    *) echo "machine_skills: unknown machine type '$1'" >&2; return 1 ;;
+  esac
+}
 # Per-person data inside a shipped skill (names private repos). The skills treat
 # a missing file as empty. Keep in step with agentrc's framework.manifest.
 FAMILY_SKILL_EXCLUDES=(
@@ -85,7 +111,7 @@ _install_agentrc_light() {
   local src="$1" dest="$2" item rc=0
   [[ -d "$src/.claude" ]] && src="$src/.claude"
   mkdir -p "$dest/skills" "$dest/scripts"
-  for item in "${FAMILY_SKILLS[@]}"; do
+  for item in "${SHARED_SKILLS[@]}"; do
     if [[ -e "$src/skills/$item" ]]; then
       { cp -a "$src/skills/$item" "$dest/skills/" &&
         _light_record "$dest" "skills/$item" "$(_light_hash "$src" "skills/$item")"; } || rc=1
@@ -118,7 +144,7 @@ _light_add_alias() {
   ! grep -qE '^[[:space:]]*(alias skillup=|skillup\(\))' "$1" || return 0
   cat >> "$1" <<'ALIAS' || return 1
 
-# help: skillup: update the agent framework (shared Claude/Codex skills and settings) on this machine
+# help: skillup: update the agent framework (shared Claude/Codex skills and settings) on this machine | `skillup --all`: the setup repos too (asks for a GitHub token) | `skillup --skills`: choose optional skills again
 alias skillup='git -C ~/Repos/init-me pull --ff-only && ~/Repos/init-me/update-skills.sh'
 ALIAS
   echo "Added the skillup alias to $1 (open a new terminal to use it)."
@@ -141,15 +167,16 @@ _install_family_claude_settings() {
 
 # _framework_ask — on family and employer machines, ask once whether to install
 # the agent framework. The answer goes in AGENTRC_FRAMEWORK (yes|no) for
-# _framework_setup. A preset answer or an installed framework is not asked about.
+# _framework_setup. Enter means yes; no input at all means no, because the install
+# needs a person to add its deploy key. A preset answer or an installed framework is not asked about.
 _framework_ask() {
   [[ -z "${AGENTRC_FRAMEWORK:-}" ]] || return 0
   local answer=""
   if [[ -e "$HOME/.agentrc/.framework-installed" ]]; then
     AGENTRC_FRAMEWORK=yes
   else
-    read -r -p "Install the agent framework (shared Claude/Codex skills and settings)? [y/N] " answer || answer=""
-    if [[ "$answer" =~ ^[Yy]$ ]]; then AGENTRC_FRAMEWORK=yes; else AGENTRC_FRAMEWORK=no; fi
+    read -r -p "Install the agent framework (shared Claude/Codex skills and settings)? [Y/n] " answer || answer=n
+    if [[ -z "$answer" || "$answer" =~ ^[Yy] ]]; then AGENTRC_FRAMEWORK=yes; else AGENTRC_FRAMEWORK=no; fi
   fi
   export AGENTRC_FRAMEWORK
 }
@@ -161,7 +188,8 @@ _framework_setup() {
   local root="$1" rc=0
   if [[ "${AGENTRC_FRAMEWORK:-no}" == yes ]]; then
     # setup-all.sh runs the trusted-copies review itself, last (_trusted_review).
-    FRAMEWORK_SKIP_TRUSTED=1 MACHINE_TYPE="$MACHINE_TYPE" "$root/scripts/framework-install.sh" || rc=$?
+    # A setup run asks about every optional skill again; skillup only about new ones.
+    FRAMEWORK_ASK_SKILLS=all FRAMEWORK_SKIP_TRUSTED=1 MACHINE_TYPE="$MACHINE_TYPE" "$root/scripts/framework-install.sh" || rc=$?
   fi
   if [[ "$MACHINE_TYPE" == family && ! -e "$HOME/.agentrc/.framework-installed" ]]; then
     _install_family_claude_settings "$root/config/family-claude-settings.json" "$HOME/.claude/settings.json" || rc=1
@@ -192,10 +220,12 @@ _link_agents_skills() {
 # _trusted_review — setup-all.sh's last step on framework machines: bootstrap
 # installed the trusted copies before the framework existed, so its hook
 # scripts are stale now. Shows the review, applies its token on a yes, and
-# otherwise ends with the command to run later.
+# otherwise ends with the command to run later. `_trusted_review any`
+# (update-repos.sh) also covers a machine without the framework, if it has copies.
 _trusted_review() {
   [[ "${MACHINE_TYPE:-}" == family || "${MACHINE_TYPE:-}" == employer ]] || return 0
-  [[ -e "$HOME/.agentrc/.framework-installed" ]] || return 0
+  [[ -e "$HOME/.agentrc/.framework-installed" ||
+    ("${1:-}" == any && -d "$HOME/.local/libexec/agent-trusted") ]] || return 0
   local ti="$HOME/.local/libexec/agent-trusted/trusted-install.sh" review rc=0 token answer=""
   [[ -x "$ti" ]] || ti="$HOME/Repos/dotfile-matrix/scripts/trusted-install.sh"
   [[ -x "$ti" ]] || return 0

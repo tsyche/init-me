@@ -34,14 +34,21 @@ fresh() { # fresh home, no answer yet
   unset AGENTRC_FRAMEWORK STUB_FAIL
 }
 
-# Ask: y means yes, anything else no; a preset answer or an installed
+# Ask: Enter or y means yes, n means no, and no terminal input at all means no
+# (the install needs a person to add its key); a preset answer or an installed
 # framework is never asked about.
 fresh ask-y
 _framework_ask <<<"y" >/dev/null 2>&1
 [[ "$AGENTRC_FRAMEWORK" == yes ]] || fail "y not taken as yes"
 fresh ask-n
+_framework_ask <<<"n" >/dev/null 2>&1
+[[ "$AGENTRC_FRAMEWORK" == no ]] || fail "n not taken as no"
+fresh ask-enter
 _framework_ask <<<"" >/dev/null 2>&1
-[[ "$AGENTRC_FRAMEWORK" == no ]] || fail "empty answer not taken as no"
+[[ "$AGENTRC_FRAMEWORK" == yes ]] || fail "Enter not taken as yes"
+fresh ask-eof
+_framework_ask </dev/null >/dev/null 2>&1
+[[ "$AGENTRC_FRAMEWORK" == no ]] || fail "no input not taken as no"
 fresh preset
 export AGENTRC_FRAMEWORK=no
 _framework_ask <<<"y" >/dev/null 2>&1

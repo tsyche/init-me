@@ -15,7 +15,7 @@ fail() {
 
 # shellcheck source=scripts/agentrc-light.sh
 source "$ROOT/scripts/agentrc-light.sh"
-[[ ${#FAMILY_SKILLS[@]} -gt 0 ]] || fail "allowlist empty"
+[[ ${#SHARED_SKILLS[@]} -gt 0 ]] || fail "allowlist empty"
 
 # Fake agentrc clone, in the real layout (.claude/ inside the repo).
 src="$T/src"

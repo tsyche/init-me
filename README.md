@@ -50,11 +50,11 @@ Settings → Developer settings → Personal access tokens → Fine-grained toke
 | Expiration | Shortest offered — a bootstrap takes minutes, not days |
 
 Enter it at git's password prompt (the username is pre-filled). **Revoke it
-once setup finishes** rather than waiting for expiry.
+once setup finishes** rather than waiting for expiry. `skillup --all` needs a new
+one; on a family machine it only has to cover `dotfile-matrix`.
 
-Employer machines skip agent configuration. Family machines clone the private
-agent repository only when the optional allowlisted skills/scripts copy is
-selected, so their token needs that additional repository in that case.
+Neither machine type clones the private agent repository, so the token never
+needs access to it.
 
 The token is never written to disk by these scripts, and cleanup after the
 last clone purges git's credential cache, resets `credential.helper`, and
@@ -81,15 +81,9 @@ any time you just want to re-sync/re-run setup without repeating the credential
 flow from scratch. On personal machines it also offers to fill in
 `~/.config/agentrc/framework.env` when `~/Repos` already holds something to detect.
 
-Employer-owned and family/other-person machines don't get the full set above — both are meant to hold less of *your* personal material, just less of it:
-
-| Machine type | `agentrc` | `configgy-smalls` | `scriptorium` |
-|---|---|---|---|
-| Personal | Full `$HOME` worktree | Full clone | Full clone |
-| Employer-owned | Never cloned. Optional agent framework instead (see below) | Shallow clone (depth 1) | Shallow clone (depth 1) |
-| Family/other-person | Never cloned. Optional agent framework instead (see below). Without it, gets a baseline `~/.claude/settings.json` (`config/family-claude-settings.json`: sandbox on, credential files unreadable, prompts for push/`sudo`/`rm -rf`, bypass mode off), installed only if none exists | Skipped | Skipped |
-
-Family/other-person machines also install family-relevant tools (Syncthing, a personal VPN client, Cryptomator, etc.) by default rather than excluding them — the opposite default from employer-owned machines. Instead of being installed by default, Steam and Microsoft Edge (macOS) and Starship (every OS) each get a prompt that defaults to No. Two more prompts on macOS ask whether to also install other dev tools (devin-desktop, Beekeeper Studio, Bruno, Charles, UTM) and AI coding tools (Claude Code, Codex, Grok Build, OpenCode, Cline, Pi, Antigravity CLI); declining either just adds them to `~/.install-exclude.local`, editable anytime.
+Employer-owned and family/other-person machines get less than the full set
+above. [docs/MACHINE_TYPES.md](docs/MACHINE_TYPES.md) lists what each machine
+type gets: repos, agent setup, skills, packages and background jobs.
 
 ### Agent framework (family and employer machines)
 
@@ -111,6 +105,12 @@ framework, and installs it at Step 4 with `scripts/framework-install.sh`:
   edited or deleted on the machine is replaced only after a yes, with a backup
   in `~/.agentrc/backup/<timestamp>/`. An old skills-only install
   (`~/.claude/.agentrc-light-installed`) is migrated on the first run.
+- **Setup repos:** `skillup --all` also updates `dotfile-matrix` and the other
+  setup repos, with or without the framework. It asks for a new token. See
+  [docs/MACHINE_TYPES.md](docs/MACHINE_TYPES.md#updating-the-repos-later).
+- **Optional skills:** the installer asks about some skills and remembers the
+  answers. `skillup --skills` asks again; answering no removes the skill. See
+  [docs/MACHINE_TYPES.md](docs/MACHINE_TYPES.md#skills-on-employer-and-family-machines).
 - **Trusted copies:** hooks run reviewed, read-only copies of their scripts.
   `setup-all.sh` ends by showing the diff and asking to install them; if you
   decline, its last line is the review command to run later.
