@@ -97,6 +97,7 @@ fi
 
 ## REVIEW AND UPDATE ##
 
+declined=""
 pending=() # "repo commit": exactly what is shown is what gets merged
 for repo in ${fetched[@]+"${fetched[@]}"}; do
   dir="$REPOS_DIR/$repo"
@@ -130,6 +131,7 @@ if ((${#pending[@]})); then
     info "On Linux the shell config loads straight from dotfile-matrix, so its changes apply at once."
   fi
   answer=""
+  _drop_typed_ahead
   read -r -p "[update-repos] Update these repos? [y/N] " answer || echo
   if [[ "$answer" =~ ^[Yy]$ ]]; then
     for entry in "${pending[@]}"; do
@@ -147,6 +149,7 @@ if ((${#pending[@]})); then
     done
   else
     info "Repos not updated."
+    for entry in "${pending[@]}"; do declined="$declined ${entry%% *}"; done
   fi
 fi
 
@@ -157,4 +160,10 @@ _light_add_alias "$HOME/.zshrc.local" || warn "could not add the skillup alias."
 # Also without the framework: shell config and jobs run from reviewed copies too.
 _trusted_review any
 [[ -z "$used_token" ]] || info "Revoke the token on GitHub now; nothing here needs it any more."
+if [[ -n "$declined" ]]; then
+  # Last, because "all copies up to date" from the review above hides it.
+  warn "Downloaded but NOT installed:$declined. This machine still runs the old version. To install, run \`skillup --all\` again and answer y."
+elif ((failed == 0)) && [[ -z "$TRUSTED_PENDING" ]]; then
+  _skillup_stamp setup || warn "could not record this update; the reminder may show too early."
+fi
 ((failed == 0))

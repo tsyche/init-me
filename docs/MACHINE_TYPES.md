@@ -4,7 +4,7 @@
 
 Setup asks whether a machine is personal, employer-owned or family. Personal gets everything. Employer and family get the shell setup and packages with some left out, plus an optional agent framework. Setup asks about some of its skills; the rest install without asking.
 
-**Last checked against the scripts:** 2026-12-27
+**Last checked against the scripts:** 2026-12-29
 
 ## Repos and accounts
 
@@ -29,6 +29,21 @@ The token is gone after setup, so employer and family machines can't pull privat
 - **Skipped with a warning:** a repo with local edits, or with commits GitHub doesn't have.
 - **Files only:** new packages, links and scheduled jobs still need `setup-all.sh`. App settings from `configgy-smalls` are not applied, because that replaces the live ones; the command is printed instead.
 - **On Linux** the shell config loads straight from `dotfile-matrix`, so its changes apply right after the yes, before the trusted-copies review.
+- **Answering no** (or Enter) leaves the update downloaded but not installed. The run says so in a "NOT installed" line. Keys pressed before a question appears are ignored, so an extra Enter after the token can't answer it.
+
+### Update reminder
+
+Employer and family machines with the `skillup` alias show one line when a terminal opens, at most once a day. Nothing updates by itself, because hooks run with the person's permissions and their changes must be reviewed.
+
+| Shown when | Line |
+|---|---|
+| A framework update is waiting, and 7 days have passed since the last one was installed | "Agent update available. Run `skillup`." |
+| 30 days have passed since the last complete `skillup --all` | The setup's age in days, and to ask the repo owner to run `skillup --all` |
+
+- **Only a real install counts.** These don't reset the clock: a declined update, a skipped or failed repo, or declined trusted copies.
+- **Setup goes by age,** because these machines can't check private repos without a token. The count starts at the first terminal opened after setup, and `setup-all.sh` does not reset it.
+- **The framework check** runs in the background at most once a day, with the read-only deploy key. Its result shows in the next new terminal.
+- **Where it lives:** `scripts/skillup-reminder.sh` in `dotfile-matrix`. Its state is in `~/.local/state/skillup/`.
 
 ## Agent setup
 

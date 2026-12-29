@@ -131,7 +131,11 @@ else
     info "Incoming framework changes:"
     printf '%s\n' "$incoming"
     fw diff --stat 'HEAD...@{u}' | tail -1
-    confirm "Apply them?" || { info "Not applied. Nothing changed."; exit 0; }
+    _drop_typed_ahead
+    confirm "Apply them?" || {
+      info "Downloaded but NOT installed. This machine still runs the old version. To install, run \`skillup\` again and answer y."
+      exit 0
+    }
     fw merge -q --ff-only '@{u}'
   else
     info "Framework up to date ($(fw log -1 --format='%h %cr'))."
@@ -488,6 +492,9 @@ if [[ "${FRAMEWORK_SKIP_TRUSTED:-}" != 1 ]]; then
   if [[ -x "$ti" ]] && ! "$ti" --check >/dev/null 2>&1; then
     info "Hooks run reviewed copies of these scripts. Review and install them: $ti"
   fi
+fi
+if ((failed == 0)); then
+  _skillup_stamp framework "$(fw rev-parse HEAD)" || warn "could not record this update; the reminder may show too early."
 fi
 info "Restart Claude Code and Codex to load the changes."
 ((failed == 0))

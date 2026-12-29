@@ -105,6 +105,9 @@ framework, and installs it at Step 4 with `scripts/framework-install.sh`:
   edited or deleted on the machine is replaced only after a yes, with a backup
   in `~/.agentrc/backup/<timestamp>/`. An old skills-only install
   (`~/.claude/.agentrc-light-installed`) is migrated on the first run.
+- **Reminder:** a new terminal shows one line, at most once a day, when an
+  update is due. See
+  [docs/MACHINE_TYPES.md](docs/MACHINE_TYPES.md#update-reminder).
 - **Setup repos:** `skillup --all` also updates `dotfile-matrix` and the other
   setup repos, with or without the framework. It asks for a new token. See
   [docs/MACHINE_TYPES.md](docs/MACHINE_TYPES.md#updating-the-repos-later).

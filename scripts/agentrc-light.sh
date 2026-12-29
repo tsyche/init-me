@@ -150,6 +150,22 @@ ALIAS
   echo "Added the skillup alias to $1 (open a new terminal to use it)."
 }
 
+# _skillup_stamp NAME [COMMIT] — record that an update was really installed, not
+# only downloaded: "epoch [commit]" in ~/.local/state/skillup/NAME. dotfile-matrix's
+# scripts/skillup-reminder.sh reads `framework` and `setup`; keep the two in step.
+_skillup_stamp() {
+  local dir="$HOME/.local/state/skillup"
+  mkdir -p "$dir" && echo "$(date +%s)${2:+ $2}" >"$dir/$1"
+}
+
+# _drop_typed_ahead — forget keys pressed before a question is shown. An extra
+# Enter after pasting the token would otherwise answer it with its default, no.
+# Terminals only: piped answers are kept.
+_drop_typed_ahead() {
+  [[ -t 0 ]] || return 0
+  perl -MPOSIX=tcflush,TCIFLUSH -e 'tcflush(0, TCIFLUSH)' 2>/dev/null || true
+}
+
 # _install_family_claude_settings SRC DEST — install the family baseline
 # Claude Code settings (config/family-claude-settings.json) unless DEST
 # already exists. Never overwrites: a settings.json already there is the
@@ -222,7 +238,9 @@ _link_agents_skills() {
 # scripts are stale now. Shows the review, applies its token on a yes, and
 # otherwise ends with the command to run later. `_trusted_review any`
 # (update-repos.sh) also covers a machine without the framework, if it has copies.
+# Sets TRUSTED_PENDING=1 if stale copies were left in place.
 _trusted_review() {
+  TRUSTED_PENDING=""
   [[ "${MACHINE_TYPE:-}" == family || "${MACHINE_TYPE:-}" == employer ]] || return 0
   [[ -e "$HOME/.agentrc/.framework-installed" ||
     ("${1:-}" == any && -d "$HOME/.local/libexec/agent-trusted") ]] || return 0
@@ -238,12 +256,15 @@ _trusted_review() {
   ((rc != 0)) || return 0
   token="$(printf '%s\n' "$review" | sed -n 's/.*--apply \([0-9a-f]\{12\}\)$/\1/p' | tail -1)"
   if [[ -n "$token" ]]; then
+    _drop_typed_ahead
     read -r -p "Install these reviewed copies? [y/N] " answer || answer=""
     if [[ "$answer" =~ ^[Yy]$ ]] && "$ti" --apply "$token"; then
       info "Trusted copies installed."
       return 0
     fi
   fi
+  # shellcheck disable=SC2034  # read by update-repos.sh
+  TRUSTED_PENDING=1
   warn "Trusted copies not installed."
   info "Review and install later: $ti"
 }

@@ -76,6 +76,19 @@ run() { # ANSWERS [script args...]
   [[ $# -gt 0 ]] || set -- "$ROOT/scripts/update-repos.sh"
   out="$(HOME="$H" PATH="$T/bin:$PATH" "$@" 2>&1 <<<"$answers")"
 }
+stamp() { cat "$H/.local/state/skillup/setup" 2>/dev/null || true; }
+trusted_stub() { # stale until applied
+  local ti="$H/.local/libexec/agent-trusted/trusted-install.sh"
+  mkdir -p "${ti%/*}"
+  cat >"$ti" <<'STUB'
+#!/bin/bash
+[[ ! -e "$HOME/trusted-applied" ]] || { echo "all up to date"; exit 0; }
+[[ "${1:-}" != --apply ]] || { touch "$HOME/trusted-applied"; exit 0; }
+echo "  $0 --apply 0123456789ab"
+exit 1
+STUB
+  chmod +x "$ti"
+}
 at() { [[ "$(cat "$H/Repos/$1/file")" == "$2" ]] || fail "$1: expected $2, got $(cat "$H/Repos/$1/file")"; }
 
 home fam family
@@ -84,6 +97,8 @@ home no family
 home edited family
 home own family
 home nofw
+home keys family
+home later family
 for r in $ALL; do publish "$r" v2; done
 
 ## Family: its two repos, and the token stays inside the private fetch ##
@@ -104,7 +119,12 @@ grep -q '^token=none .* merge ' "$GIT_LOG" || fail "no token-free merge logged"
 ! grep -rqF tok123 "$H" || fail "token written to disk"
 [[ "$(git -C "$H/Repos/dotfile-matrix" rev-list --count HEAD)" == 2 ]] || fail "fetched the history before the shallow clone"
 
+[[ "$(stamp)" =~ ^[0-9]{10}$ ]] || fail "no setup stamp after an update: '$(stamp)'"
+[[ "$out" != *"NOT installed"* ]] || fail "installed update reported as not installed"
+rm "$H/.local/state/skillup/setup"
+
 run $'tok123\ny' || fail "second run failed"
+[[ -n "$(stamp)" ]] || fail "no setup stamp when already up to date"
 [[ "$out" == *"dotfile-matrix: already up to date"* ]] || fail "second run found changes"
 
 ## Employer: all four ##
@@ -120,10 +140,31 @@ H="$T/home-no"
 for a in n ""; do
   run $'tok123\n'"$a" || fail "'$a' failed"
   at dotfile-matrix v1; at untapped v1
+  [[ "$(tail -1 <<<"$out")" == *"NOT installed: "*dotfile-matrix* ]] || fail "'$a': skipped update not named last"
 done
 ! run $'\ny' || fail "a run without a token reported success"
 at dotfile-matrix v1; at untapped v2
 [[ "$out" == *"No token"* && "$out" != *"Revoke"* ]] || fail "unclear message without a token"
+[[ -z "$(stamp)" ]] || fail "setup stamp without an install"
+
+## Repos updated, trusted copies declined: not done yet ##
+
+H="$T/home-later"
+trusted_stub
+run $'tok123\ny\nn' || fail "declined review failed"
+at dotfile-matrix v2
+[[ -z "$(stamp)" ]] || fail "setup stamp though the trusted copies were declined"
+
+## Leftover keystrokes: an extra Enter after the token answers no question ##
+
+H="$T/home-keys"
+trusted_stub
+out="$(HOME="$H" PATH="$T/bin:$PATH" python3 "$ROOT/tests/pty-run.py" \
+  "Token (input" 'tok123\n\n\n' "Update these repos?" 'y\n\n' "Install these reviewed copies?" 'y\n' \
+  -- "$ROOT/scripts/update-repos.sh" 2>&1)" || fail "terminal run failed"
+at dotfile-matrix v2; at untapped v2
+[[ -e "$H/trusted-applied" ]] || fail "a leftover Enter answered the trusted-copies question"
+[[ -n "$(stamp)" ]] || fail "no setup stamp after the terminal run"
 
 ## Local edits and local commits are left alone ##
 

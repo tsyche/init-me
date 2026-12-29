@@ -29,6 +29,11 @@ if [[ "${1:-}" == --all ]]; then
     echo "[update-skills] The agent framework is not installed here; updating only the repos."
   fi
   "$ROOT/scripts/update-repos.sh" || rc=1
+  # The framework question has scrolled away by now, so repeat a no.
+  fw="${FRAMEWORK_DIR:-$HOME/.local/share/agentrc-framework}"
+  if [[ -d "$fw/.git" && -n "$(git -C "$fw" log --oneline 'HEAD..@{u}' 2>/dev/null || true)" ]]; then
+    echo "[update-skills] WARNING: the agent framework update was downloaded but NOT installed. To install it, run \`skillup\` and answer y." >&2
+  fi
   exit "$rc"
 fi
 

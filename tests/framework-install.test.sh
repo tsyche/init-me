@@ -57,6 +57,7 @@ run() { # ANSWERS [script] — run as $H; sets out, returns the exit status
 }
 is() { [[ "$(cat "$H/$1" 2>/dev/null)" == "$2" ]] || fail "$1: expected '$2', got '$(cat "$H/$1" 2>&1)'"; }
 og() { git --git-dir="$H/.agentrc/.git" --work-tree="$H" -C "$H" "$@"; }
+stamp() { cat "$H/.local/state/skillup/framework" 2>/dev/null || true; }
 new_home() { H="$T/$1"; mkdir -p "$H/.claude"; echo '# mine' >"$H/.zshrc.local"; }
 
 ## Refusals ##
@@ -112,6 +113,7 @@ tracked="$(og ls-files)"
 [[ -z "$(og remote)" ]] || fail "overlay got a remote"
 [[ "$(grep -c '^alias skillup=' "$H/.zshrc.local")" == 1 ]] || fail "skillup alias missing"
 
+[[ "$(stamp)" =~ ^[0-9]{10}\ "$(git -C "$W" rev-parse HEAD)"$ ]] || fail "wrong framework stamp: '$(stamp)'"
 MACHINE_TYPE=family run || fail "rerun after an idea failed"
 grep -q 'my idea' "$inbox" || fail "rerun overwrote the idea inbox"
 commits="$(og rev-list --count HEAD)"
@@ -160,12 +162,18 @@ rm -r "$W/.claude/skills/plan-up"
 put .claude/skills/pr-summary/SKILL.md v2
 publish 'Second framework drop'
 
+before="$(stamp)"
 run n || fail "declined update failed"
+[[ "$(tail -1 <<<"$out")" == *"NOT installed"* && "$(stamp)" == "$before" ]] || fail "declined update looks installed"
+# skillup --all goes on to the repos, so it says it again at the end.
+out="$(HOME="$H" "$ROOT/update-skills.sh" --all 2>&1 <<<n)" || true
+[[ "$(tail -1 <<<"$out")" == *"framework"*"NOT installed"* ]] || fail "--all: declined framework not named last"
 [[ "$out" == *"Second framework drop"* ]] || fail "incoming log not shown"
 is .claude/skills/next-up/SKILL.md v1
 [[ -e "$H/.claude/skills/plan-up" ]] || fail "declined update still changed files"
 
 run $'y\nn' || fail "update failed"
+[[ "$(stamp)" == *" $(git -C "$W" rev-parse HEAD)" ]] || fail "stamp not moved by an update"
 is .claude/skills/next-up/SKILL.md v2
 is .agentrc/scripts/sync.sh v2
 is .claude/skills/pr-summary/SKILL.md v2
