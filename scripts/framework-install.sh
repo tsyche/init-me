@@ -30,7 +30,6 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 FRAMEWORK_URL="${FRAMEWORK_URL:-git@github.com:tsyche/agentrc-framework.git}"
 FRAMEWORK_DIR="${FRAMEWORK_DIR:-$HOME/.local/share/agentrc-framework}"
 KEY="$HOME/.ssh/agentrc_framework"
-KNOWN_HOSTS="$HOME/.ssh/agentrc_framework_known_hosts"
 OVERLAY_GIT="$HOME/.agentrc/.git"
 RECORD="$HOME/.agentrc/.framework-installed"
 BACKUP="$HOME/.agentrc/backup/$(date +%Y%m%d-%H%M%S)"
@@ -84,36 +83,17 @@ command -v jq >/dev/null || die "jq is required (brew install jq)."
 own_key="" # not GIT_SSH_COMMAND: the user may have set that already
 case "$FRAMEWORK_URL" in
   git@* | ssh://*)
-    mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh"
-    if [[ ! -f "$KEY" ]]; then
-      ssh-keygen -q -t ed25519 -N '' -C "agentrc-framework read-only deploy key" -f "$KEY"
-      info "Created this machine's deploy key: $KEY"
-    fi
-    # GitHub's published host key, pinned: a first connection never trusts blindly.
-    install -m 644 "$ROOT/config/github_known_hosts" "$KNOWN_HOSTS"
-    export GIT_SSH_COMMAND="ssh -i '$KEY' -o IdentitiesOnly=yes -o UserKnownHostsFile='$KNOWN_HOSTS' -o StrictHostKeyChecking=yes"
+    _deploy_key "$KEY" "agentrc-framework read-only deploy key" || die "Could not set up $KEY."
+    export GIT_SSH_COMMAND="$DEPLOY_SSH"
     own_key=1
     ;;
 esac
 export GIT_TERMINAL_PROMPT=0
 
-reachable() { git ls-remote -q "$FRAMEWORK_URL" HEAD >/dev/null 2>&1; }
-if ! reachable; then
-  [[ -n "$own_key" ]] || die "Could not reach $FRAMEWORK_URL."
-  repo="${FRAMEWORK_URL#*:}"
-  repo="${repo%.git}"
-  echo ""
-  echo "This machine's key can't read the framework repo yet. The repo owner adds it:"
-  echo "  https://github.com/$repo/settings/keys/new"
-  echo "  Title: $(hostname -s 2>/dev/null || echo this-machine)   Allow write access: leave OFF"
-  echo "  Key:   $(cat "$KEY.pub")"
-  for _ in 1 2 3; do
-    read -r -p "Press Enter once it is added (q to stop): " answer || answer=q
-    [[ "$answer" != q ]] || die "Stopped. Nothing installed."
-    reachable && break
-    warn "Still no access."
-  done
-  reachable || die "Could not read $FRAMEWORK_URL with $KEY."
+if [[ -n "$own_key" ]]; then
+  _deploy_key_wait "$KEY" "$FRAMEWORK_URL" || die "No access to $FRAMEWORK_URL with $KEY. Nothing installed."
+else
+  git ls-remote -q "$FRAMEWORK_URL" HEAD >/dev/null 2>&1 || die "Could not reach $FRAMEWORK_URL."
 fi
 
 if [[ ! -d "$FRAMEWORK_DIR/.git" ]]; then

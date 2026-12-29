@@ -50,8 +50,8 @@ Settings → Developer settings → Personal access tokens → Fine-grained toke
 | Expiration | Shortest offered — a bootstrap takes minutes, not days |
 
 Enter it at git's password prompt (the username is pre-filled). **Revoke it
-once setup finishes** rather than waiting for expiry. `skillup --all` needs a new
-one; on a family machine it only has to cover `dotfile-matrix`.
+once setup finishes** rather than waiting for expiry. On an employer machine,
+`skillup --all` needs a new one. A family machine updates without a token.
 
 Neither machine type clones the private agent repository, so the token never
 needs access to it.
@@ -108,8 +108,9 @@ framework, and installs it at Step 4 with `scripts/framework-install.sh`:
 - **Reminder:** a new terminal shows one line, at most once a day, when an
   update is due. See
   [docs/MACHINE_TYPES.md](docs/MACHINE_TYPES.md#update-reminder).
-- **Setup repos:** `skillup --all` also updates `dotfile-matrix` and the other
-  setup repos, with or without the framework. It asks for a new token. See
+- **Setup repos:** on family machines `skillup` also updates `dotfile-matrix`
+  and `untapped`, without a token. On employer machines `skillup --all` updates
+  the setup repos and asks for a new token. Both work without the framework. See
   [docs/MACHINE_TYPES.md](docs/MACHINE_TYPES.md#updating-the-repos-later).
 - **Optional skills:** the installer asks about some skills and remembers the
   answers. `skillup --skills` asks again; answering no removes the skill. See

@@ -15,21 +15,29 @@ Setup asks whether a machine is personal, employer-owned or family. Personal get
 | Agent framework | Not used; `agentrc` covers it | Asked, default Yes | Asked, default Yes |
 | `configgy-smalls` (app preferences) | Yes | Yes, shallow clone | No |
 | `scriptorium` and `~/Scripts` | Yes | Yes, shallow clone | No |
-| How repos are cloned | SSH key | Short-lived token, removed after setup | Short-lived token, removed after setup |
+| How repos are cloned | SSH key | Short-lived token, removed after setup | Short-lived token, removed after setup; updates use a read-only deploy key |
 | Personal and work SSH keys | Yes | No | No |
 | Local network key (`id_local`) | Yes | Yes, not registered anywhere | Yes, not registered anywhere |
 
 ### Updating the repos later
 
-The token is gone after setup, so employer and family machines can't pull private repos on their own.
+The setup token is gone after setup. Family machines then use read-only deploy keys. Employer machines keep no access to the setup repos.
 
-- **`skillup`** updates `init-me` and the framework. It needs no token.
-- **`skillup --all`** then updates `dotfile-matrix` and `untapped`, plus `configgy-smalls` and `scriptorium` on employer machines. It asks for a new short-lived token and clears it right after the download, then shows the new commits and updates only after a yes. It ends with the trusted-copies review.
-- **Without the framework,** run `git -C ~/Repos/init-me pull --ff-only && ~/Repos/init-me/update-skills.sh --all` the first time. That run adds the `skillup` alias.
+| | Family | Employer |
+|---|---|---|
+| `skillup` | `init-me`, the framework, `dotfile-matrix`, `untapped` | `init-me`, the framework |
+| `skillup --all` | The same | Also `dotfile-matrix`, `untapped`, `configgy-smalls` and `scriptorium` |
+| Access to private setup repos | This machine's deploy key for `dotfile-matrix` | A new short-lived token each time, cleared right after the download |
+
+- **Always reviewed:** new commits are shown and installed only after a yes. The run ends with the trusted-copies review.
+- **The family key** is `~/.ssh/id_dotfile_matrix`. The first `skillup` creates it and shows it; the repo owner adds it on GitHub once, with write access off. It has no passphrase and doesn't expire. It can only read `dotfile-matrix`. To end a machine's access, delete its key in that repo's settings on GitHub.
+- **Agents can't read the key** in sandboxed Claude commands or with Claude's Read tool, because the shipped Claude settings block `~/.ssh/id_*`. Other programs running as that user can.
+- **If the key isn't added yet,** enter `q`. The rest still updates, and the next `skillup` asks again.
+- **Without the framework,** run `git -C ~/Repos/init-me pull --ff-only && ~/Repos/init-me/update-skills.sh --all` the first time. That run adds the `skillup` alias. On a family machine, plain `skillup` works from then on.
 - **Skipped with a warning:** a repo with local edits, or with commits GitHub doesn't have.
 - **Files only:** new packages, links and scheduled jobs still need `setup-all.sh`. App settings from `configgy-smalls` are not applied, because that replaces the live ones; the command is printed instead.
 - **On Linux** the shell config loads straight from `dotfile-matrix`, so its changes apply right after the yes, before the trusted-copies review.
-- **Answering no** (or Enter) leaves the update downloaded but not installed. The run says so in a "NOT installed" line. Keys pressed before a question appears are ignored, so an extra Enter after the token can't answer it.
+- **Answering no** (or Enter) leaves the update downloaded but not installed. The run says so in a "NOT installed" line. Keys pressed before a question appears are ignored, so an extra Enter after the token or key can't answer it.
 
 ### Update reminder
 
@@ -38,11 +46,14 @@ Employer and family machines with the `skillup` alias show one line when a termi
 | Shown when | Line |
 |---|---|
 | A framework update is waiting, and 7 days have passed since the last one was installed | "Agent update available. Run `skillup`." |
-| 30 days have passed since the last complete `skillup --all` | The setup's age in days, and to ask the repo owner to run `skillup --all` |
+| Family, with the `dotfile-matrix` key: an update to it is waiting, and 7 days have passed since the last complete update | "Setup update available. Run `skillup`." |
+| Both of the above | "Agent and setup updates available. Run `skillup`." |
+| No key: 30 days have passed since the last complete `skillup --all` | The setup's age in days, and to ask the repo owner to run `skillup --all` |
+| The key exists, but no check with it has worked in the last 30 days: 30 days have passed since the last complete update | The setup's age in days, and to run `skillup` |
 
 - **Only a real install counts.** These don't reset the clock: a declined update, a skipped or failed repo, or declined trusted copies.
-- **Setup goes by age,** because these machines can't check private repos without a token. The count starts at the first terminal opened after setup, and `setup-all.sh` does not reset it.
-- **The framework check** runs in the background at most once a day, with the read-only deploy key. Its result shows in the next new terminal.
+- **Setup goes by age without the key,** because the machine can't check private repos. The count starts at the first terminal opened after setup, and `setup-all.sh` does not reset it.
+- **The check for updates** runs in the background at most once a day, with the read-only deploy keys. Its result shows in the next new terminal.
 - **Where it lives:** `scripts/skillup-reminder.sh` in `dotfile-matrix`. Its state is in `~/.local/state/skillup/`.
 
 ## Agent setup
@@ -53,7 +64,7 @@ Employer and family machines with the `skillup` alias show one line when a termi
 | Shared rules, scripts and hooks | Yes | Yes | No | No |
 | Memories and plans | Yes | Their own only; family starts with an empty idea inbox | No | No |
 | Claude Code settings | Personal | Framework base plus the owner's own | Baseline: sandbox on, credential files blocked | None |
-| `plans` and `idea` shell commands | Yes | Yes, updated by `skillup --all` | Yes, updated by `skillup --all` | Yes, updated by `skillup --all` |
+| `plans` and `idea` shell commands | Yes | Yes, updated with the setup repos | Yes, updated with the setup repos | Yes, updated with the setup repos |
 
 ### Skills on employer and family machines
 

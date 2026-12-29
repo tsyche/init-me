@@ -136,18 +136,69 @@ _install_agentrc_light() {
 }
 
 # _light_add_alias FILE — add the `skillup` alias to ~/.zshrc.local: it is per
-# machine, `helpme` reads it, and family machines can't pull dotfile-matrix.
+# machine, and `helpme` reads it.
 # Skipped if FILE is missing: creating it would stop bootstrap.sh from
 # installing its template.
 _light_add_alias() {
   [[ -f "$1" ]] || return 0
+  # The help line as first shipped said that `--all` always needs a token.
+  local old new tmp
+  # shellcheck disable=SC2016  # literal backticks
+  old='# help: skillup: update the agent framework (shared Claude/Codex skills and settings) on this machine | `skillup --all`: the setup repos too (asks for a GitHub token) | `skillup --skills`: choose optional skills again'
+  # shellcheck disable=SC2016
+  new='# help: skillup: update the shared Claude/Codex skills and settings on this machine, and on family machines the setup repos | `skillup --all`: the setup repos on any machine (employer machines need a GitHub token) | `skillup --skills`: choose optional skills again'
+  if grep -qxF -- "$old" "$1"; then
+    tmp="$(OLD="$old" NEW="$new" awk '$0 == ENVIRON["OLD"] { $0 = ENVIRON["NEW"] } { print }' "$1")" &&
+      printf '%s\n' "$tmp" >"$1" || return 1
+  fi
   ! grep -qE '^[[:space:]]*(alias skillup=|skillup\(\))' "$1" || return 0
+  printf '\n%s\n' "$new" >>"$1" || return 1
   cat >> "$1" <<'ALIAS' || return 1
-
-# help: skillup: update the agent framework (shared Claude/Codex skills and settings) on this machine | `skillup --all`: the setup repos too (asks for a GitHub token) | `skillup --skills`: choose optional skills again
 alias skillup='git -C ~/Repos/init-me pull --ff-only && ~/Repos/init-me/update-skills.sh'
 ALIAS
   echo "Added the skillup alias to $1 (open a new terminal to use it)."
+}
+
+# Family machines read dotfile-matrix with this key. The id_ prefix matters: the
+# Claude settings on those machines keep agents from reading ~/.ssh/id_*.
+# dotfile-matrix's scripts/skillup-reminder.sh uses the same path.
+DOTFILE_KEY="$HOME/.ssh/id_dotfile_matrix"
+
+# _deploy_key KEY COMMENT — create this machine's read-only deploy key if it is
+# missing, and set DEPLOY_SSH to the ssh command that uses only that key.
+_deploy_key() {
+  local key="$1" hosts="$1_known_hosts"
+  mkdir -p "$HOME/.ssh" && chmod 700 "$HOME/.ssh" || return 1
+  if [[ ! -f "$key" ]]; then
+    ssh-keygen -q -t ed25519 -N '' -C "$2" -f "$key" || return 1
+    info "Created this machine's deploy key: $key"
+  fi
+  # GitHub's published host key, pinned: a first connection never trusts blindly.
+  install -m 644 "$(dirname "${BASH_SOURCE[0]}")/../config/github_known_hosts" "$hosts" || return 1
+  DEPLOY_SSH="ssh -i '$key' -o IdentitiesOnly=yes -o UserKnownHostsFile='$hosts' -o StrictHostKeyChecking=yes"
+}
+
+# _deploy_key_wait KEY URL — return 0 once KEY can read URL, asking for it to be
+# added on GitHub first if needed; 1 if the person stops or it still can't.
+_deploy_key_wait() {
+  local key="$1" url="$2" repo answer
+  _deploy_key_reads() { GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="$DEPLOY_SSH" git ls-remote -q "$url" HEAD >/dev/null 2>&1; }
+  ! _deploy_key_reads || return 0
+  repo="${url#*:}"
+  repo="${repo%.git}"
+  echo ""
+  echo "This machine's key can't read ${repo#*/} yet. The repo owner adds it:"
+  echo "  https://github.com/$repo/settings/keys/new"
+  echo "  Title: $(hostname -s 2>/dev/null || echo this-machine)   Allow write access: leave OFF"
+  echo "  Key:   $(cat "$key.pub")"
+  _drop_typed_ahead
+  for _ in 1 2 3; do
+    read -r -p "Press Enter once it is added (q to stop): " answer || answer=q
+    [[ "$answer" != q ]] || return 1
+    ! _deploy_key_reads || return 0
+    warn "Still no access."
+  done
+  return 1
 }
 
 # _skillup_stamp NAME [COMMIT] — record that an update was really installed, not
